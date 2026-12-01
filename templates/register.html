@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Aanmelden{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Doe mee aan de poule</h1>
+  {% if let Some(error) = error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if valid %}
+  <p>Maak een account aan om mee te spelen in de WK Darts Poule.</p>
+  <form method="post" action="/invite/{{ token }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Naam (zichtbaar in het klassement)
+      <input type="text" name="name" value="{{ name }}" maxlength="40" autocomplete="nickname" required autofocus>
+    </label>
+    <label>E-mailadres
+      <input type="email" name="email" value="{{ email }}" autocomplete="email" required>
+    </label>
+    <label>Wachtwoord (minimaal {{ min_password_len }} tekens)
+      <input type="password" name="password" minlength="{{ min_password_len }}" autocomplete="new-password" required>
+    </label>
+    <label>Herhaal wachtwoord
+      <input type="password" name="password_confirm" minlength="{{ min_password_len }}" autocomplete="new-password" required>
+    </label>
+    <button type="submit">Account aanmaken</button>
+  </form>
+  {% else %}
+  <p>Deze uitnodiging is ongeldig, verlopen of al gebruikt. Vraag de beheerder om een nieuwe link.</p>
+  <p><a href="/login">Naar inloggen</a></p>
+  {% endif %}
+</section>
+{% endblock %}

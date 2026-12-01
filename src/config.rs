@@ -1,0 +1,121 @@
+//! Runtime configuration, loaded from `oche.toml`.
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+
+use anyhow::Context;
+use ipnet::IpNet;
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    /// Path of the SQLite database file.
+    #[serde(default = "default_database_path")]
+    pub database_path: PathBuf,
+
+    /// Address the HTTP server binds to.
+    #[serde(default = "default_bind")]
+    pub bind: SocketAddr,
+
+    /// Public base URL, used to build invite links (no trailing slash).
+    #[serde(default = "default_public_url")]
+    pub public_url: String,
+
+    /// Reverse proxies whose `X-Forwarded-For` header is trusted.
+    #[serde(default)]
+    pub trusted_proxies: Vec<IpNet>,
+
+    /// Client networks allowed to reach `/admin` (in addition to `is_admin`).
+    #[serde(default = "default_admin_subnets")]
+    pub admin_subnets: Vec<IpNet>,
+
+    /// Set the `Secure` flag on cookies. Only disable for local development.
+    #[serde(default = "default_true")]
+    pub cookie_secure: bool,
+
+    /// Session lifetime in days.
+    #[serde(default = "default_session_days")]
+    pub session_days: i64,
+}
+
+fn default_database_path() -> PathBuf {
+    PathBuf::from("oche.db")
+}
+
+fn default_bind() -> SocketAddr {
+    SocketAddr::from(([127, 0, 0, 1], 8080))
+}
+
+fn default_public_url() -> String {
+    "http://127.0.0.1:8080".to_owned()
+}
+
+fn default_admin_subnets() -> Vec<IpNet> {
+    // Tailscale CGNAT range (IPv4) and Tailscale ULA range (IPv6).
+    ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+        .iter()
+        .filter_map(|s| s.parse().ok())
+        .collect()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_session_days() -> i64 {
+    30
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            database_path: default_database_path(),
+            bind: default_bind(),
+            public_url: default_public_url(),
+            trusted_proxies: Vec::new(),
+            admin_subnets: default_admin_subnets(),
+            cookie_secure: true,
+            session_days: default_session_days(),
+        }
+    }
+}
+
+impl Config {
+    pub fn from_toml(text: &str) -> anyhow::Result<Self> {
+        let mut config: Config = toml::from_str(text).context("invalid configuration")?;
+        config.public_url = config.public_url.trim_end_matches('/').to_owned();
+        Ok(config)
+    }
+
+    pub fn load(path: &Path) -> anyhow::Result<Self> {
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("cannot read config file {}", path.display()))?;
+        Self::from_toml(&text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_config_uses_defaults() {
+        let config = Config::from_toml("").expect("valid");
+        assert_eq!(config.bind.port(), 8080);
+        assert!(config.cookie_secure);
+        assert_eq!(config.admin_subnets.len(), 2);
+    }
+
+    #[test]
+    fn example_config_parses() {
+        let text = include_str!("../oche.example.toml");
+        let config = Config::from_toml(text).expect("example config must parse");
+        assert!(!config.public_url.ends_with('/'));
+    }
+
+    #[test]
+    fn unknown_keys_are_rejected() {
+        assert!(Config::from_toml("bnid = \"0.0.0.0:80\"").is_err());
+    }
+}

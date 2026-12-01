@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE invites SET uses = uses + 1\n         WHERE token_hash = ? AND expires_at > ? AND uses < max_uses\n         RETURNING grants_admin",
+  "describe": {
+    "columns": [
+      {
+        "name": "grants_admin",
+        "ordinal": 0,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "grants_admin"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1a17f4b4191ff740093975c0428b90393eb567af1ec0d97ac07de28af627cfba"
+}

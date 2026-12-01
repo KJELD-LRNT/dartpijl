@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT 1 FROM invites WHERE token_hash = ? AND expires_at > ? AND uses < max_uses",
+  "describe": {
+    "columns": [
+      {
+        "name": "1",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4306adc949c7bd8f1ed409e9dc6206fb30cec2042c50a8f2692a5b8ee54a37e0"
+}

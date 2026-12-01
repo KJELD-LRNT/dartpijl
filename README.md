@@ -1,0 +1,51 @@
+# Oche
+
+Self-hosted pool for the PDC World Darts Championship 2026/27 (11 December
+2026 – 3 January 2027, Alexandra Palace). Participants pick a darts-manager
+team, predict matches and answer bonus questions; the admin enters the draw
+and the results. The interface is Dutch.
+
+- Single Rust binary (axum, Askama, sqlx/SQLite), no external services.
+- Registration by invite link only; admin area restricted to Tailscale.
+- Plan and scoring rules: [`docs/opzet.md`](docs/opzet.md).
+- Conventions for contributors: [`CLAUDE.md`](CLAUDE.md).
+
+## Quick start
+
+```sh
+cat > oche.toml <<'TOML'
+database_path = "oche.db"
+bind = "127.0.0.1:8080"
+public_url = "http://127.0.0.1:8080"
+admin_subnets = ["127.0.0.0/8"]
+cookie_secure = false
+TOML
+
+cargo run -- invite --admin   # prints a registration link for the first admin
+cargo run -- serve
+```
+
+Open the printed link, create the account, then go to `/admin` to create
+invite links for participants.
+
+## Configuration
+
+See [`oche.example.toml`](oche.example.toml). The config path is taken from
+`--config`, then `$OCHE_CONFIG`, then `./oche.toml`.
+
+## Deployment (Proxmox LXC)
+
+1. Debian 12 unprivileged LXC (1 vCPU, 512 MB, 4 GB).
+2. Copy `deploy/oche.service`, `deploy/install.sh` and `oche.example.toml` to
+   the LXC and run `install.sh` as root; edit `/etc/oche/oche.toml`.
+3. On the (Linux) dev machine: `apt install musl-tools` and
+   `rustup target add x86_64-unknown-linux-musl`, then
+   `deploy/deploy.sh root@<lxc>` builds a static binary, copies it and
+   restarts the service.
+4. Reverse proxy (Pangolin/Caddy) → `http://<lxc>:8080`, TLS at the proxy.
+   Put the proxy IP in `trusted_proxies`. Block `/admin` at the proxy as well;
+   admins reach the LXC directly over Tailscale.
+5. Monitor `GET /healthz`.
+
+Backups: daily PBS snapshot of the LXC; hourly `VACUUM INTO` snapshots follow
+in phase 2.

@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+Oche is a self-hosted PDC World Darts Championship pool (WK Darts Poule
+2026/27). One Rust binary, one SQLite file, server-rendered HTML. The full
+plan (in Dutch) is in `docs/opzet.md`.
+
+## Language
+
+- **Code is English**: identifiers, comments, log messages, commit messages,
+  table and column names, docs for developers.
+- **The app is Dutch**: every string a participant or admin sees in the
+  browser (templates, error pages, form validation messages, flash messages).
+  Use informal "je/jij". Darts terms stay as players use them (set, leg, 180,
+  negendarter, uitgooi, reekshoofd).
+
+## Stack
+
+- axum 0.8 + Askama 0.16 templates (`templates/`) + plain CSS (`static/oche.css`),
+  no JS build. htmx may be vendored into `static/` when needed.
+- sqlx 0.9 (SQLite) with compile-time checked `query!` macros. Migrations in
+  `migrations/`, embedded and run at startup.
+- Timestamps are UTC unix seconds (`INTEGER`) everywhere; see `src/time_util.rs`.
+- Sessions are our own `sessions` table (hashed token in an HttpOnly cookie),
+  not tower-sessions. Invite tokens are stored hashed as well.
+- CSRF: double-submit cookie (`src/csrf.rs`). Every form has a hidden `csrf`
+  field and every POST handler calls `csrf.verify(&form.csrf)?` first.
+- `/admin` is guarded twice: `net::require_admin_network` (Tailscale subnets,
+  proxy-aware client IP) and the `AdminUser` extractor (`is_admin`).
+
+## Conventions
+
+- No `unwrap()`/`expect()` in handlers or library code; return `AppResult`.
+  `expect` is fine in tests.
+- `cargo fmt`, and `cargo clippy --all-targets -- -D warnings` must be clean.
+- Locking (deadlines, match start) is enforced server-side, never only in the UI.
+- Points are never stored; they are derived from results. `standings_cache`
+  is only a cache.
+- Admin changes to results go into `audit_log`.
+- Scoring logic must be pure functions with unit tests per rule.
+
+## sqlx offline mode
+
+`.sqlx/` holds the query metadata so builds work without a database
+(`SQLX_OFFLINE=true` in CI). After changing a query or a migration run:
+
+```sh
+./scripts/sqlx-prepare.sh   # needs sqlx-cli (see the script)
+```
+
+and commit the updated `.sqlx/` files.
+
+## Commands
+
+```sh
+cargo run -- --config oche.toml serve       # local server
+cargo run -- --config oche.toml invite --admin   # print an admin invite link
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+For local development create `oche.toml` (git-ignored) with
+`cookie_secure = false` and `admin_subnets = ["127.0.0.0/8"]`.

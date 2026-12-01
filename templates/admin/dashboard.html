@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Beheer{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Beheer</h1>
+  <h2>Uitnodiging maken</h2>
+  {% if let Some(link) = new_invite_link %}
+  <div class="notice" role="status">
+    <p><strong>Nieuwe uitnodigingslink</strong> (wordt maar één keer getoond):</p>
+    <input type="text" readonly value="{{ link }}" onclick="this.select()">
+  </div>
+  {% endif %}
+  <form method="post" action="/admin/invites" class="grid">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Omschrijving
+      <input type="text" name="note" maxlength="100" placeholder="bijv. groepsapp werk">
+    </label>
+    <label>Aantal keer bruikbaar
+      <input type="number" name="max_uses" value="1" min="1" max="500" required>
+    </label>
+    <label>Geldig (dagen)
+      <input type="number" name="valid_days" value="7" min="1" max="60" required>
+    </label>
+    <label class="checkbox"><input type="checkbox" name="grants_admin" value="1"> Maakt beheerder</label>
+    <button type="submit">Link maken</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Uitnodigingen</h2>
+  {% if invites.is_empty() %}
+  <p class="muted">Nog geen uitnodigingen.</p>
+  {% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Omschrijving</th><th>Gebruikt</th><th>Verloopt</th><th>Beheerder</th></tr></thead>
+    <tbody>
+    {% for invite in invites %}
+      <tr{% if invite.expired %} class="muted"{% endif %}>
+        <td>{{ invite.note }}</td>
+        <td>{{ invite.uses }} / {{ invite.max_uses }}</td>
+        <td>{{ invite.expires_at }}</td>
+        <td>{% if invite.grants_admin %}ja{% else %}nee{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Deelnemers ({{ users.len() }})</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Rol</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.name }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.created_at }}</td>
+        <td>{% if u.is_admin %}beheerder{% else %}deelnemer{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

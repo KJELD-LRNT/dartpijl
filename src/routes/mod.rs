@@ -1,0 +1,133 @@
+//! HTTP routes. UI text is Dutch; code is English.
+
+mod account;
+mod admin;
+mod home;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Router, middleware};
+use tower_governor::governor::GovernorConfigBuilder;
+use tower_governor::{GovernorError, GovernorLayer};
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::set_header::SetResponseHeaderLayer;
+use tower_http::trace::TraceLayer;
+
+use crate::error::AppError;
+use crate::net::{ClientIpKeyExtractor, require_admin_network};
+use crate::state::AppState;
+
+const CSS: &str = include_str!("../../static/oche.css");
+
+pub fn router(state: AppState) -> Router {
+    // Only the POSTs of login and registration are limited, per client IP:
+    // a burst of 10, then one attempt every 3 seconds. Colleagues behind one
+    // office IP can all still load the pages.
+    let governor = GovernorConfigBuilder::default()
+        .period(Duration::from_secs(3))
+        .burst_size(10)
+        .key_extractor(ClientIpKeyExtractor {
+            trusted_proxies: Arc::new(state.config.trusted_proxies.clone()),
+        })
+        .finish()
+        .map(Arc::new);
+    let Some(governor) = governor else {
+        unreachable!("rate limit quota is a non-zero constant");
+    };
+    let limiter = governor.limiter().clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            interval.tick().await;
+            limiter.retain_recent();
+        }
+    });
+    let rate_limit = GovernorLayer::new(governor).error_handler(|err| match err {
+        GovernorError::TooManyRequests { .. } => (
+            StatusCode::TOO_MANY_REQUESTS,
+            "Te veel pogingen. Wacht even en probeer het opnieuw.",
+        )
+            .into_response(),
+        other => AppError::Other(anyhow::anyhow!("rate limiter: {other}")).into_response(),
+    });
+
+    let auth_routes = Router::new()
+        .route(
+            "/login",
+            get(account::login_form).merge(post(account::login).layer(rate_limit.clone())),
+        )
+        .route(
+            "/invite/{token}",
+            get(account::register_form).merge(post(account::register).layer(rate_limit)),
+        );
+
+    let admin_routes = Router::new()
+        .route("/", get(admin::dashboard))
+        .route("/invites", post(admin::create_invite))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            require_admin_network,
+        ));
+
+    Router::new()
+        .route("/", get(home::index))
+        .route("/healthz", get(healthz))
+        .route("/static/oche.css", get(stylesheet))
+        .route("/logout", post(account::logout))
+        .merge(auth_routes)
+        .nest("/admin", admin_routes)
+        .fallback(|| async { AppError::NotFound })
+        .layer(middleware::from_fn_with_state(
+            state.config.cookie_secure,
+            crate::csrf::middleware,
+        ))
+        .layer(RequestBodyLimitLayer::new(1024 * 1024))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::X_FRAME_OPTIONS,
+            HeaderValue::from_static("DENY"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("same-origin"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        ))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+async fn healthz(axum::extract::State(state): axum::extract::State<AppState>) -> Response {
+    match sqlx::query_scalar!("SELECT 1").fetch_one(&state.db).await {
+        Ok(_) => (StatusCode::OK, "ok").into_response(),
+        Err(err) => {
+            tracing::error!(error = ?err, "health check failed");
+            (StatusCode::SERVICE_UNAVAILABLE, "database unavailable").into_response()
+        }
+    }
+}
+
+async fn stylesheet() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        CSS,
+    )
+        .into_response()
+}
+
+/// Render an Askama template into an HTML response.
+pub(crate) fn render<T: askama::Template>(template: &T) -> Result<Response, AppError> {
+    Ok(axum::response::Html(template.render()?).into_response())
+}

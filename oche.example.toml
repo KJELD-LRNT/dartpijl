@@ -1,0 +1,22 @@
+# Oche configuration. Copy to /etc/oche/oche.toml and adjust.
+
+# SQLite database file (created if missing).
+database_path = "/var/lib/oche/oche.db"
+
+# Listen only on loopback or the LXC address; TLS terminates at the proxy.
+bind = "0.0.0.0:8080"
+
+# Public base URL, used to build invite links.
+public_url = "https://oche.example.nl"
+
+# Reverse proxies (Pangolin/Caddy) whose X-Forwarded-For header is trusted.
+trusted_proxies = ["10.0.20.2/32"]
+
+# Networks that may reach /admin (Tailscale by default).
+admin_subnets = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+
+# Secure cookies; only set to false for local development over plain HTTP.
+cookie_secure = true
+
+# Session lifetime in days.
+session_days = 30

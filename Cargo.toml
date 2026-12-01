@@ -1,0 +1,39 @@
+[package]
+name = "oche"
+version = "0.1.0"
+edition = "2024"
+description = "Self-hosted PDC World Darts Championship pool"
+license = "MIT"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+askama = "0.16.1"
+axum = "0.8.9"
+axum-extra = { version = "0.12.6", features = ["cookie", "form"] }
+csv = "1.4.0"
+hex = "0.4.3"
+ipnet = { version = "2.12.3", features = ["serde"] }
+rand = "0.10.4"
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["formatting", "macros"] }
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"
+tower = "0.5.3"
+tower-http = { version = "0.7.1", features = ["trace", "set-header", "limit"] }
+tower_governor = { version = "0.8.0", default-features = false, features = ["axum"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
