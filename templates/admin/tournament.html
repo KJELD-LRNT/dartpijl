@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Toernooi{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>{% if exists %}Toernooi{% else %}Toernooi aanmaken{% endif %}</h1>
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {% if !exists %}
+  <p>Bij het aanmaken worden de standaard puntentelling en de vaste bonusvragen toegevoegd. Die kun je daarna nog aanpassen.</p>
+  {% endif %}
+  <form method="post" action="/admin/toernooi">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Naam
+      <input type="text" name="name" value="{{ name }}" maxlength="80" required>
+    </label>
+    <label>Eerste partij (Nederlandse tijd)
+      <input type="datetime-local" name="start_at" value="{{ start_at }}" required>
+    </label>
+    <label>Deadline teams en bonusvragen (Nederlandse tijd)
+      <input type="datetime-local" name="deadline_at" value="{{ deadline_at }}" required>
+    </label>
+    {% if exists %}
+    <label class="checkbox"><input type="checkbox" name="locked" value="1" {% if locked %}checked{% endif %}> Handmatig op slot (los van de deadline)</label>
+    {% endif %}
+    <button type="submit">{% if exists %}Opslaan{% else %}Toernooi aanmaken{% endif %}</button>
+  </form>
+  <p class="muted">Let op: het PDC-schema staat in GMT; Nederlandse tijd is in december GMT + 1 uur.</p>
+</section>
+{% endblock %}

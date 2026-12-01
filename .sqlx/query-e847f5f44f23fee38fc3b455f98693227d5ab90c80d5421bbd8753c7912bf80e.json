@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO team_picks (team_id, player_id) VALUES (?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "e847f5f44f23fee38fc3b455f98693227d5ab90c80d5421bbd8753c7912bf80e"
+}

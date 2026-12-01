@@ -2,7 +2,9 @@
 
 mod account;
 mod admin;
+mod bonus;
 mod home;
+mod team;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -68,6 +70,20 @@ pub fn router(state: AppState) -> Router {
     let admin_routes = Router::new()
         .route("/", get(admin::dashboard))
         .route("/invites", post(admin::create_invite))
+        .route(
+            "/toernooi",
+            get(admin::setup::tournament_form).post(admin::setup::save_tournament),
+        )
+        .route(
+            "/import",
+            get(admin::setup::import_form).post(admin::setup::import),
+        )
+        .route("/spelers", get(admin::players::list))
+        .route("/spelers/{id}", post(admin::players::update))
+        .route(
+            "/scoring",
+            get(admin::scoring::form).post(admin::scoring::save),
+        )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             require_admin_network,
@@ -75,6 +91,8 @@ pub fn router(state: AppState) -> Router {
 
     Router::new()
         .route("/", get(home::index))
+        .route("/team", get(team::show).post(team::save))
+        .route("/bonus", get(bonus::show).post(bonus::save))
         .route("/healthz", get(healthz))
         .route("/static/oche.css", get(stylesheet))
         .route("/logout", post(account::logout))
@@ -125,6 +143,11 @@ async fn stylesheet() -> Response {
         CSS,
     )
         .into_response()
+}
+
+/// `2.0` → `2`, `1.25` → `1,25` (Dutch decimal comma).
+pub(crate) fn format_number(value: f64) -> String {
+    format!("{value}").replace('.', ",")
 }
 
 /// Render an Askama template into an HTML response.

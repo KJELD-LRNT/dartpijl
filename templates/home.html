@@ -3,7 +3,30 @@
 {% block content %}
 <section class="card">
   <h1>Welkom, {{ name }}!</h1>
-  <p>De WK Darts Poule 2026/27 begint op vrijdag 11 december. Het klassement verschijnt hier zodra de eerste pijl gegooid is.</p>
-  <p class="muted">Binnenkort: je team kiezen, partijen voorspellen en bonusvragen beantwoorden.</p>
+  {% if let Some(s) = status %}
+  <p><strong>{{ s.tournament_name }}</strong></p>
+  {% if s.open %}
+  <p>Teams en bonusvragen gaan op slot op <strong>{{ s.deadline }}</strong>.</p>
+  <ul class="checklist">
+    {% if !s.has_draw %}
+    <li class="todo">De loting is nog niet bekend. Zodra die er is, kun je je team kiezen.</li>
+    {% else if s.team_complete %}
+    <li class="done">Je team is ingediend. <a href="/team">Bekijken of aanpassen</a></li>
+    {% else %}
+    <li class="todo">Je hebt nog geen team. <a href="/team">Kies je team</a></li>
+    {% endif %}
+    {% if s.questions > 0 %}
+    <li class="{% if s.answered == s.questions %}done{% else %}todo{% endif %}">
+      {{ s.answered }} van {{ s.questions }} bonusvragen beantwoord. <a href="/bonus">Naar de bonusvragen</a>
+    </li>
+    {% endif %}
+  </ul>
+  {% else %}
+  <p>De deadline is voorbij: teams en bonusvragen staan vast.</p>
+  {% endif %}
+  {% else %}
+  <p>De WK Darts Poule 2026/27 begint op vrijdag 11 december. Zodra de beheerder het toernooi heeft klaargezet, kun je hier je team kiezen.</p>
+  {% endif %}
+  <p class="muted">Het klassement verschijnt hier zodra de eerste pijl gegooid is.</p>
 </section>
 {% endblock %}

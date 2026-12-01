@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT player_id FROM team_picks WHERE team_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "player_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "team_picks",
+            "name": "player_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "df9f8d0008b922a1c6bca49b5b480414e8c159a22494cf8d83df0a077b4561bc"
+}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Loting importeren{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Loting importeren</h1>
+  {% if !has_tournament %}
+  <p class="notice">Maak eerst een <a href="/admin/toernooi">toernooi</a> aan.</p>
+  {% else %}
+  {% if match_count > 0 %}<p class="muted">Er staat al een loting met {{ match_count }} partijen in ronde 1.</p>{% endif %}
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }} <a href="/admin/spelers">Naar spelers</a></p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  <p>Plak de loting van ronde 1 als CSV, gescheiden door puntkomma's. Eén regel per partij:</p>
+  <pre class="code">ronde;slot;speler1;seed1;speler2;seed2;start_at;land1;land2
+1;1;Luke Littler;1;Ryan Meikle;;2026-12-11 19:00;ENG;ENG</pre>
+  <ul class="muted">
+    <li><strong>slot</strong> 1 t/m 64, in de volgorde van het schema (slot 1 en 2 spelen in ronde 2 tegen elkaar, enz.).</li>
+    <li><strong>seed</strong>: een getal voor reekshoofden (1–8 = A, 9–16 = B, 17–32 = C), leeg voor ongeplaatst (D), of de letter D, E of F.</li>
+    <li><strong>start_at</strong> in GMT (JJJJ-MM-DD UU:MM), mag leeg. Land is optioneel.</li>
+  </ul>
+  <form method="post" action="/admin/import">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>CSV
+      <textarea name="csv" rows="14" spellcheck="false" required>{{ csv }}</textarea>
+    </label>
+    {% if match_count > 0 %}
+    <label class="checkbox"><input type="checkbox" name="replace" value="1"> Bestaande loting vervangen (kan alleen zolang er nog geen teams zijn gekozen)</label>
+    {% endif %}
+    <button type="submit">Importeren</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

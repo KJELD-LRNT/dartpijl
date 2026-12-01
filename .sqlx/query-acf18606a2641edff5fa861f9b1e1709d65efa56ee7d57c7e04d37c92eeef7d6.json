@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO bonus_answers (question_id, user_id, answer, updated_at)\n                     VALUES (?, ?, ?, ?)\n                     ON CONFLICT (question_id, user_id)\n                     DO UPDATE SET answer = excluded.answer, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "acf18606a2641edff5fa861f9b1e1709d65efa56ee7d57c7e04d37c92eeef7d6"
+}

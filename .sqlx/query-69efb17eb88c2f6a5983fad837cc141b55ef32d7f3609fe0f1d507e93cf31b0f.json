@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE players SET name = ?, country = ?, category = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "69efb17eb88c2f6a5983fad837cc141b55ef32d7f3609fe0f1d507e93cf31b0f"
+}

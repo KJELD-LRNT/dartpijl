@@ -27,6 +27,17 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `/admin` is guarded twice: `net::require_admin_network` (Tailscale subnets,
   proxy-aware client IP) and the `AdminUser` extractor (`is_admin`).
 
+## Layout
+
+- `src/tournament.rs`: current tournament, scoring keys + defaults, built-in
+  bonus questions (seeded when a tournament is created).
+- `src/draw.rs`: draw CSV parsing (pure) and import into players + the full
+  knock-out tree (`next_match_id`).
+- `src/team.rs`, `src/bonus.rs`: validation as pure functions, plus persistence.
+- `src/routes/`: one module per screen; `routes/admin/` for the admin area.
+- Times shown in and entered through the UI are Dutch local time
+  (`time_util::format_dutch*`, `parse_dutch_local`); the draw CSV uses GMT.
+
 ## Conventions
 
 - No `unwrap()`/`expect()` in handlers or library code; return `AppResult`.

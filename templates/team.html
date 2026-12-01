@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Mijn team{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Mijn team</h1>
+  {% if !tournament_name.is_empty() %}<p class="muted">{{ tournament_name }}</p>{% endif %}
+  {% if unavailable %}
+  <p>De loting is nog niet bekend. Zodra de beheerder hem heeft ingevoerd, kies je hier je team.</p>
+  {% else %}
+  <p>Kies <strong>{{ per_category }} spelers per categorie</strong> ({{ team_size }} in totaal) en één aanvoerder.
+    Je scoort per ronde die een speler overleeft; spelers uit lagere categorieën leveren meer op,
+    en je aanvoerder telt extra.</p>
+  {% if open %}
+  <p>Je kunt je team aanpassen tot <strong>{{ deadline_short }}</strong>.</p>
+  {% else %}
+  <p class="notice">De deadline ({{ deadline }}) is voorbij; je team staat vast.</p>
+  {% endif %}
+  {% if let Some(at) = submitted_at %}<p class="muted">Laatst opgeslagen: {{ at }}{% if let Some(c) = captain_name %} · aanvoerder: {{ c }}{% endif %}</p>{% endif %}
+  {% endif %}
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</section>
+
+{% if !unavailable %}
+<form method="post" action="/team" id="team-form" data-per-category="{{ per_category }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for g in groups %}
+  <fieldset class="card category" data-category="{{ g.category }}" {% if !open %}disabled{% endif %}>
+    <legend>Categorie {{ g.category }} <span class="muted">· {{ g.description }} · ×{{ g.factor }}</span></legend>
+    <p class="counter"><span class="count">{{ g.picked }}</span> / {{ per_category }} gekozen</p>
+    {% if g.players.is_empty() %}<p class="muted">Geen spelers in deze categorie.</p>{% endif %}
+    <ul class="pick-list">
+      {% for p in g.players %}
+      <li>
+        <label class="pick">
+          <input type="checkbox" name="player" value="{{ p.id }}" {% if p.picked %}checked{% endif %}>
+          <span class="player-name">{{ p.name }}</span>
+          <span class="muted">{% if !p.seed.is_empty() %}#{{ p.seed }} {% endif %}{{ p.country }}</span>
+        </label>
+        <label class="captain" title="Aanvoerder">
+          <input type="radio" name="captain" value="{{ p.id }}" {% if p.captain %}checked{% endif %}> C
+        </label>
+      </li>
+      {% endfor %}
+    </ul>
+  </fieldset>
+  {% endfor %}
+  {% if open %}
+  <div class="sticky-save">
+    <span id="team-total" class="muted"></span>
+    <button type="submit">Team opslaan</button>
+  </div>
+  {% endif %}
+</form>
+<script>
+// Progressive enhancement: counters and limits. The server validates anyway.
+(function () {
+  var form = document.getElementById('team-form');
+  if (!form) return;
+  var max = parseInt(form.dataset.perCategory, 10);
+  function update() {
+    var total = 0;
+    form.querySelectorAll('fieldset.category').forEach(function (fs) {
+      var boxes = fs.querySelectorAll('input[name=player]');
+      var checked = fs.querySelectorAll('input[name=player]:checked').length;
+      total += checked;
+      fs.querySelector('.count').textContent = checked;
+      fs.classList.toggle('complete', checked === max);
+      boxes.forEach(function (b) {
+        if (!fs.disabled) b.disabled = !b.checked && checked >= max;
+        var radio = b.closest('li').querySelector('input[name=captain]');
+        if (!fs.disabled) radio.disabled = !b.checked;
+        if (!b.checked) radio.checked = false;
+      });
+    });
+    var label = document.getElementById('team-total');
+    if (label) label.textContent = total + ' / ' + (max * 6) + ' spelers';
+  }
+  form.addEventListener('change', update);
+  update();
+})();
+</script>
+{% endif %}
+{% endblock %}

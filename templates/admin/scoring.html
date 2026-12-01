@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Puntentelling{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Puntentelling</h1>
+  {% if open %}
+  <p class="muted">Aan te passen tot de deadline; daarna ligt alles vast. Decimalen met een komma.</p>
+  {% else %}
+  <p class="notice">De deadline is voorbij; de puntentelling ligt vast.</p>
+  {% endif %}
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  <form method="post" action="/admin/scoring">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset {% if !open %}disabled{% endif %}>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Onderdeel</th><th>Waarde</th><th>Standaard</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><label for="{{ r.key }}">{{ r.label }}</label></td>
+            <td><input type="text" inputmode="decimal" id="{{ r.key }}" name="{{ r.key }}" value="{{ r.value }}" class="short" required></td>
+            <td class="muted">{{ r.default }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </fieldset>
+    {% if open %}<button type="submit">Opslaan</button>{% endif %}
+  </form>
+</section>
+<section class="card">
+  <h2>Bonusvragen</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Vraag</th><th>Punten</th></tr></thead>
+    <tbody>{% for b in bonus %}<tr><td class="wrap">{{ b.question }}</td><td>{{ b.points }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE tournaments SET name = ?, start_at = ?, deadline_at = ?, locked = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "01904711bea9a7bff5c016c6d2725a960cc391775e3d5c91678bbf860ffbefdc"
+}

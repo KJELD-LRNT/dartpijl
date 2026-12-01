@@ -1,5 +1,9 @@
 //! Admin area. Reachable only from the admin network and for `is_admin` users.
 
+pub mod players;
+pub mod scoring;
+pub mod setup;
+
 use askama::Template;
 use axum::Form;
 use axum::extract::State;
@@ -13,6 +17,7 @@ use crate::error::{AppError, AppResult};
 use crate::invites::{self, NewInvite};
 use crate::state::AppState;
 use crate::time_util::{format_dutch, now};
+use crate::tournament;
 
 struct UserRow {
     name: String,
@@ -30,11 +35,20 @@ struct InviteRow {
     expired: bool,
 }
 
+struct TournamentSummary {
+    name: String,
+    deadline: String,
+    open: bool,
+    players: i64,
+    teams: i64,
+}
+
 #[derive(Template)]
 #[template(path = "admin/dashboard.html")]
 struct DashboardPage<'a> {
     user: Option<&'a User>,
     csrf: &'a str,
+    tournament: Option<TournamentSummary>,
     users: Vec<UserRow>,
     invites: Vec<InviteRow>,
     new_invite_link: Option<String>,
@@ -75,9 +89,33 @@ async fn load_dashboard(
     })
     .collect();
 
+    let tournament = match tournament::current(&state.db).await? {
+        Some(t) => {
+            let players =
+                sqlx::query_scalar!("SELECT COUNT(*) FROM players WHERE tournament_id = ?", t.id)
+                    .fetch_one(&state.db)
+                    .await?;
+            let teams = sqlx::query_scalar!(
+                "SELECT COUNT(*) FROM teams WHERE tournament_id = ? AND submitted_at IS NOT NULL",
+                t.id
+            )
+            .fetch_one(&state.db)
+            .await?;
+            Some(TournamentSummary {
+                open: t.is_open(),
+                deadline: format_dutch(t.deadline_at),
+                name: t.name,
+                players,
+                teams,
+            })
+        }
+        None => None,
+    };
+
     render(&DashboardPage {
         user: Some(user),
         csrf: csrf.value(),
+        tournament,
         users,
         invites,
         new_invite_link,

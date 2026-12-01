@@ -3,6 +3,22 @@
 {% block content %}
 <section class="card">
   <h1>Beheer</h1>
+  {% if let Some(t) = tournament %}
+  <p><strong>{{ t.name }}</strong> · deadline {{ t.deadline }}
+    {% if t.open %}<span class="badge open">open</span>{% else %}<span class="badge closed">op slot</span>{% endif %}</p>
+  <p class="muted">{{ t.players }} spelers in de loting · {{ t.teams }} teams ingediend</p>
+  {% else %}
+  <p class="notice">Er is nog geen toernooi. Begin bij <a href="/admin/toernooi">Toernooi</a>.</p>
+  {% endif %}
+  <nav class="admin-nav">
+    <a href="/admin/toernooi">Toernooi</a>
+    <a href="/admin/import">Loting importeren</a>
+    <a href="/admin/spelers">Spelers &amp; categorieën</a>
+    <a href="/admin/scoring">Puntentelling</a>
+  </nav>
+</section>
+
+<section class="card">
   <h2>Uitnodiging maken</h2>
   {% if let Some(link) = new_invite_link %}
   <div class="notice" role="status">

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO bonus_questions\n                 (tournament_id, code, question, kind, rule, points, points_near, margin,\n                  closes_at, sort_order)\n             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "b25f1de27e1da7b6c38251d299a232f4e9fa5edcdbddf98af20867dc3cf1f912"
+}

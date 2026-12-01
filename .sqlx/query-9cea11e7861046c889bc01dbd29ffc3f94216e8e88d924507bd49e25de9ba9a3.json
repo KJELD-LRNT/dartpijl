@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", code, question, kind, rule, points, points_near, margin, closes_at\n           FROM bonus_questions\n           WHERE tournament_id = ? AND round IS NULL\n           ORDER BY sort_order, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "code",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "name": "question",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "rule",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "rule"
+          }
+        }
+      },
+      {
+        "name": "points",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "points"
+          }
+        }
+      },
+      {
+        "name": "points_near",
+        "ordinal": 6,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "points_near"
+          }
+        }
+      },
+      {
+        "name": "margin",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "margin"
+          }
+        }
+      },
+      {
+        "name": "closes_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "closes_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "9cea11e7861046c889bc01dbd29ffc3f94216e8e88d924507bd49e25de9ba9a3"
+}

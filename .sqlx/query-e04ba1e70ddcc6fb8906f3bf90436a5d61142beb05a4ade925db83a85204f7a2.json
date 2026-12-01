@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE bonus_questions SET closes_at = ?\n                 WHERE tournament_id = ? AND round IS NULL AND closes_at = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "e04ba1e70ddcc6fb8906f3bf90436a5d61142beb05a4ade925db83a85204f7a2"
+}

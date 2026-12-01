@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Bonusvragen{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Bonusvragen</h1>
+  {% if unavailable %}
+  <p>Er zijn nog geen bonusvragen.</p>
+  {% else %}
+  {% if any_open %}
+  <p>Beantwoord de vragen voor de deadline. Je kunt je antwoorden tot dan nog wijzigen.</p>
+  {% else %}
+  <p class="notice">De bonusvragen zijn gesloten; je antwoorden staan vast.</p>
+  {% endif %}
+  {% endif %}
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</section>
+
+{% if !unavailable %}
+<form method="post" action="/bonus">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for q in questions %}
+  <fieldset class="card question">
+    <legend>{{ q.question }}</legend>
+    <p class="muted">{{ q.points }}{% if q.open %} · sluit {{ q.closes_at }}{% endif %}</p>
+    {% if !q.open %}
+    <p>Jouw antwoord: <strong>{{ q.answer_text }}</strong></p>
+    {% else if q.kind == "player" || q.kind == "two_players" %}
+      {% if !has_players %}
+      <p class="muted">Kan beantwoord worden zodra de loting bekend is.</p>
+      {% else %}
+      <select name="q{{ q.id }}" aria-label="Speler">
+        <option value="">— kies een speler —</option>
+        {% for p in players %}<option value="{{ p.id }}" {% if p.id == q.first %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+      {% if q.kind == "two_players" %}
+      <select name="q{{ q.id }}_b" aria-label="Tweede speler">
+        <option value="">— kies een speler —</option>
+        {% for p in players %}<option value="{{ p.id }}" {% if p.id == q.second %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      {% endif %}
+    {% else if q.kind == "number" %}
+    <input type="number" name="q{{ q.id }}" value="{{ q.first }}" min="{{ q.min }}" max="{{ q.max }}" inputmode="numeric" aria-label="Aantal">
+    {% else if q.kind == "yes_no" %}
+    <div class="choices">
+      <label class="checkbox"><input type="radio" name="q{{ q.id }}" value="yes" {% if q.first == "yes" %}checked{% endif %}> Ja</label>
+      <label class="checkbox"><input type="radio" name="q{{ q.id }}" value="no" {% if q.first == "no" %}checked{% endif %}> Nee</label>
+    </div>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+  {% if any_open %}
+  <div class="sticky-save"><button type="submit">Antwoorden opslaan</button></div>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}

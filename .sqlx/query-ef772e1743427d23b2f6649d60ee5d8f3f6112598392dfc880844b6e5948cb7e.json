@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO teams (user_id, tournament_id, captain_id, submitted_at)\n           VALUES (?, ?, ?, ?)\n           ON CONFLICT (user_id, tournament_id)\n           DO UPDATE SET captain_id = excluded.captain_id, submitted_at = excluded.submitted_at\n           RETURNING id AS \"id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ef772e1743427d23b2f6649d60ee5d8f3f6112598392dfc880844b6e5948cb7e"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.question_id, a.answer FROM bonus_answers a\n         JOIN bonus_questions q ON q.id = a.question_id\n         WHERE q.tournament_id = ? AND a.user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "question_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_answers",
+            "name": "question_id"
+          }
+        }
+      },
+      {
+        "name": "answer",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_answers",
+            "name": "answer"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e68a4e5cc3d0e9c39c879bb100c52f150aa271b4c79f217b05d08d27721095ab"
+}

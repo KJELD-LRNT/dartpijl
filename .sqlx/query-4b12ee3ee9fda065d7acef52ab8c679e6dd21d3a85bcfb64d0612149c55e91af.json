@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM matches WHERE tournament_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "4b12ee3ee9fda065d7acef52ab8c679e6dd21d3a85bcfb64d0612149c55e91af"
+}

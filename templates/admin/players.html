@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Spelers{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Spelers &amp; categorieën</h1>
+  <p class="counts">{% for c in counts %}<span class="badge">{{ c.category }}: {{ c.count }}</span> {% endfor %}</p>
+  {% if open %}
+  <p class="muted">Pas de categorie aan waar de seed niet het hele verhaal vertelt (bijv. Tour-kwalificanten naar E, regionale kwalificanten en debutanten naar F). Na de deadline liggen de categorieën vast.</p>
+  {% else %}
+  <p class="notice">De deadline is voorbij; categorieën liggen vast. Namen en landen kun je nog corrigeren.</p>
+  {% endif %}
+  {% if players.is_empty() %}<p>Nog geen spelers. <a href="/admin/import">Importeer eerst de loting.</a></p>{% endif %}
+</section>
+{% if !players.is_empty() %}
+<section class="card">
+  <ul class="player-admin">
+    {% for p in players %}
+    <li id="speler-{{ p.id }}">
+      <form method="post" action="/admin/spelers/{{ p.id }}" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span class="seed">{% if !p.seed.is_empty() %}#{{ p.seed }}{% endif %}</span>
+        <input type="text" name="name" value="{{ p.name }}" maxlength="60" aria-label="Naam" required>
+        <input type="text" name="country" value="{{ p.country }}" maxlength="40" aria-label="Land" class="short">
+        <select name="category" aria-label="Categorie" {% if !open %}disabled{% endif %}>
+          {% for c in categories %}<option value="{{ c }}" {% if p.category == c.to_string() %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        {% if !open %}<input type="hidden" name="category" value="{{ p.category }}">{% endif %}
+        <span class="muted small">{{ p.picked_by }}× gekozen</span>
+        <button type="submit">Opslaan</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

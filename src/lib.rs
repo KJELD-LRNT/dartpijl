@@ -4,16 +4,20 @@
 //! is Dutch.
 
 pub mod auth;
+pub mod bonus;
 pub mod config;
 pub mod csrf;
 pub mod db;
+pub mod draw;
 pub mod error;
 pub mod invites;
 pub mod net;
 pub mod routes;
 pub mod state;
 pub mod tasks;
+pub mod team;
 pub mod time_util;
+pub mod tournament;
 
 pub use routes::router;
 pub use state::AppState;

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO scoring (tournament_id, key, value) VALUES (?, ?, ?)\n             ON CONFLICT (tournament_id, key) DO UPDATE SET value = excluded.value",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b4388c58093085a14e3c18462a64cb34a935b6f6151dac229b122bccc621d782"
+}

@@ -204,10 +204,10 @@ Het plan heeft 9 dagen tot de eerste pijl. De invites gaan uiterlijk zondag 6 de
 
 **Fase 1 – Inschrijven (vr 4 – za 5 dec)**
 
-- [ ] Loting-CSV importeren, categorieën A–F uit seeds, handmatig bijstellen
-- [ ] `/team`: 2 per categorie, aanvoerder, server-side validatie, slot op de deadline
-- [ ] `/bonus` met de vaste vragen
-- [ ] Scoringtabel met de standaardwaarden
+- [x] Loting-CSV importeren, categorieën A–F uit seeds, handmatig bijstellen
+- [x] `/team`: 2 per categorie, aanvoerder, server-side validatie, slot op de deadline
+- [x] `/bonus` met de vaste vragen
+- [x] Scoringtabel met de standaardwaarden
 - [ ] **Zo 6 dec: invites versturen**
 
 **Fase 2 – Toernooimotor (zo 6 – wo 9 dec)**

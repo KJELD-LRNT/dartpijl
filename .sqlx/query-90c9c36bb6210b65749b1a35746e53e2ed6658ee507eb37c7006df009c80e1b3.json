@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM team_picks WHERE team_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "90c9c36bb6210b65749b1a35746e53e2ed6658ee507eb37c7006df009c80e1b3"
+}

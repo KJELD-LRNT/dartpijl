@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM bonus_answers WHERE question_id IN\n                 (SELECT id FROM bonus_questions WHERE tournament_id = ? AND kind IN ('player', 'two_players'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "10983cfb353b8d6377aa00dc6fb9dfa209a9280eaafedbedcc12c2bb20023c6f"
+}
