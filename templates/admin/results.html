@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Uitslagen{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Uitslagen · {{ round_name }}</h1>
+  <nav class="round-tabs">
+    {% for tab in tabs %}<a href="/admin/uitslagen?ronde={{ tab.round }}" {% if tab.active %}class="active"{% endif %}>{{ tab.name }} <span class="small">{{ tab.done }}/{{ tab.total }}</span></a>{% endfor %}
+  </nav>
+  <p class="muted small">De winnaar volgt uit de sets en schuift automatisch door. De starttijd (Nederlandse tijd) zet de voorspellingen voor die partij op slot.</p>
+  {% if let Some(e) = error %}<p class="error" role="alert">{{ e }}</p>{% endif %}
+</section>
+
+{% for c in cards %}
+<form method="post" action="/admin/uitslagen/{{ c.id }}" class="result-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="round" value="{{ round }}">
+  <fieldset class="card{% if c.finished %} status-finished{% endif %}" id="partij-{{ c.id }}">
+    <legend>#{{ c.slot }} · best of {{ c.best_of }}</legend>
+    {% if let Some(e) = c.error %}<p class="error" role="alert">{{ e }}</p>{% endif %}
+    <label>Starttijd
+      <input type="datetime-local" name="start_at" value="{{ c.start_at }}">
+    </label>
+    {% if c.complete %}
+    <div class="players">
+      {% for p in c.players %}
+      <div class="player-box">
+        <span class="name">{{ p.name }}</span>
+        <label>Sets <input type="number" name="{{ p.prefix }}_sets" value="{{ p.sets }}" min="0" max="7" inputmode="numeric"></label>
+        <label>180's <input type="number" name="{{ p.prefix }}_180" value="{{ p.stats.count_180 }}" min="0" max="200" inputmode="numeric"></label>
+        <label>Hoogste uitgooi <input type="number" name="{{ p.prefix }}_finish" value="{{ p.stats.highest_finish }}" min="2" max="170" inputmode="numeric"></label>
+        <label>Gemiddelde <input type="text" name="{{ p.prefix }}_avg" value="{{ p.stats.average }}" inputmode="decimal"></label>
+        <label class="checkbox"><input type="checkbox" name="{{ p.prefix }}_nine" value="1" {% if p.stats.nine_darter %}checked{% endif %}> Negendarter</label>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">Wacht op de winnaars van de vorige ronde: {% for p in c.players %}{{ p.name }}{% if loop.first %} – {% endif %}{% endfor %}</p>
+    {% endif %}
+    <div class="buttons">
+      <button type="submit" name="action" value="save">Opslaan</button>
+      {% if c.finished %}<button type="submit" name="action" value="clear" class="secondary" onclick="return confirm('Uitslag wissen?')">Uitslag wissen</button>{% endif %}
+    </div>
+  </fieldset>
+</form>
+{% endfor %}
+{% endblock %}

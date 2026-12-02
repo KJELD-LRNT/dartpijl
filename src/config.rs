@@ -37,6 +37,15 @@ pub struct Config {
     /// Session lifetime in days.
     #[serde(default = "default_session_days")]
     pub session_days: i64,
+
+    /// Directory for the hourly snapshots; defaults to `backup/` next to the
+    /// database file.
+    #[serde(default)]
+    pub backup_dir: Option<PathBuf>,
+
+    /// Number of snapshots to keep.
+    #[serde(default = "default_backup_keep")]
+    pub backup_keep: usize,
 }
 
 fn default_database_path() -> PathBuf {
@@ -67,6 +76,10 @@ fn default_session_days() -> i64 {
     30
 }
 
+fn default_backup_keep() -> usize {
+    48
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -77,6 +90,8 @@ impl Default for Config {
             admin_subnets: default_admin_subnets(),
             cookie_secure: true,
             session_days: default_session_days(),
+            backup_dir: None,
+            backup_keep: default_backup_keep(),
         }
     }
 }
@@ -86,6 +101,15 @@ impl Config {
         let mut config: Config = toml::from_str(text).context("invalid configuration")?;
         config.public_url = config.public_url.trim_end_matches('/').to_owned();
         Ok(config)
+    }
+
+    pub fn backup_dir(&self) -> PathBuf {
+        self.backup_dir.clone().unwrap_or_else(|| {
+            self.database_path
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .join("backup")
+        })
     }
 
     pub fn load(path: &Path) -> anyhow::Result<Self> {

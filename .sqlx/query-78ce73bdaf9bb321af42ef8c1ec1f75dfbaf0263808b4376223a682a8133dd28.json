@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO match_stats (match_id, player_id, count_180, highest_finish, average, nine_darter)\n             VALUES (?, ?, ?, ?, ?, ?)\n             ON CONFLICT (match_id, player_id) DO UPDATE SET\n                 count_180 = excluded.count_180, highest_finish = excluded.highest_finish,\n                 average = excluded.average, nine_darter = excluded.nine_darter",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "78ce73bdaf9bb321af42ef8c1ec1f75dfbaf0263808b4376223a682a8133dd28"
+}

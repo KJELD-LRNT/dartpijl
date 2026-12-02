@@ -1,0 +1,35 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(SUM(s.count_180), 0) AS \"total_180s!: i64\",\n                  MAX(s.highest_finish) AS \"highest_finish: i64\",\n                  COALESCE(MAX(s.nine_darter), 0) AS \"nine_darter!: bool\"\n           FROM match_stats s JOIN matches m ON m.id = s.match_id\n           WHERE m.tournament_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "total_180s!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "highest_finish: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "nine_darter!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "5dc3f903cfcd80482a7f02bea0f6d7eacc2a2377ceab09506ff85215d07fb851"
+}

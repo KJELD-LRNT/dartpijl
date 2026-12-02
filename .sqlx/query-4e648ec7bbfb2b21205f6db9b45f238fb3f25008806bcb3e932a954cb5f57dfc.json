@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"rows!: i64\", COALESCE(SUM(count_180), 0) AS \"total!: i64\"\n                   FROM match_stats WHERE match_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "rows!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "total!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4e648ec7bbfb2b21205f6db9b45f238fb3f25008806bcb3e932a954cb5f57dfc"
+}

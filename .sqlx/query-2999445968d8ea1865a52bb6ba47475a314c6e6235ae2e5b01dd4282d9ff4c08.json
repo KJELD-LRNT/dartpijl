@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM predictions WHERE user_id = ? AND match_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "2999445968d8ea1865a52bb6ba47475a314c6e6235ae2e5b01dd4282d9ff4c08"
+}

@@ -4,6 +4,7 @@
 //! is Dutch.
 
 pub mod auth;
+pub mod backup;
 pub mod bonus;
 pub mod config;
 pub mod csrf;
@@ -12,7 +13,11 @@ pub mod draw;
 pub mod error;
 pub mod invites;
 pub mod net;
+pub mod predictions;
+pub mod results;
 pub mod routes;
+pub mod scoring;
+pub mod standings;
 pub mod state;
 pub mod tasks;
 pub mod team;

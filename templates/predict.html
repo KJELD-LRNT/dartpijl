@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Voorspellen{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Voorspellen</h1>
+  {% if unavailable %}
+  <p>Er zijn nog geen partijen om te voorspellen. Zodra de loting bekend is, verschijnen ze hier.</p>
+  {% else %}
+  <p>Kies per partij de winnaar en eventueel de exacte setstand. Elke partij gaat op slot zodra hij begint.
+    Met je <strong>joker</strong> verdubbel je de punten van één partij; je hebt er {{ jokers_per_round }} per ronde.</p>
+  {% endif %}
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</section>
+
+{% for session in open_sessions %}
+<form method="post" action="/voorspellen" class="session">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ session.label }}</h2>
+  {% for m in session.matches %}
+  <fieldset class="card match{% if m.joker %} has-joker{% endif %}" id="partij-{{ m.id }}" {% if !m.open %}disabled{% endif %}>
+    <legend>{{ m.player1 }} <span class="muted">–</span> {{ m.player2 }}</legend>
+    <p class="muted small">{{ m.round }} · best of {{ m.best_of }} sets{% if !m.start.is_empty() %} · {{ m.start }}{% endif %}{% if !m.open %} · op slot{% endif %}</p>
+    {% if m.open %}<input type="hidden" name="m{{ m.id }}" value="1">{% endif %}
+    {% if let Some(r) = m.result %}
+    <p>Uitslag: <strong>{{ m.player1 }} {{ r }} {{ m.player2 }}</strong>{% if let Some(p) = m.points %} · jouw punten: <strong>{{ p }}</strong>{% endif %}</p>
+    {% endif %}
+    <div class="winner-choice">
+      <label class="checkbox"><input type="radio" name="w{{ m.id }}" value="{{ m.player1_id }}" {% if m.winner == m.player1_id %}checked{% endif %}> {{ m.player1 }}</label>
+      <label class="checkbox"><input type="radio" name="w{{ m.id }}" value="{{ m.player2_id }}" {% if m.winner == m.player2_id %}checked{% endif %}> {{ m.player2 }}</label>
+    </div>
+    <div class="row-inline">
+      <label>Setstand (winnaar eerst)
+        <select name="s{{ m.id }}">
+          <option value="">— geen —</option>
+          {% for s in m.scores %}<option value="{{ s }}" {% if m.score == *s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="checkbox joker"><input type="checkbox" name="j{{ m.id }}" value="1" {% if m.joker %}checked{% endif %}> Joker</label>
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="sticky-save"><span class="muted">{{ session.label }}</span><button type="submit">Opslaan</button></div>
+</form>
+{% endfor %}
+
+{% if !past_sessions.is_empty() %}
+<section class="card">
+  <h2>Gespeeld en op slot</h2>
+  {% for session in past_sessions %}
+  <details>
+    <summary>{{ session.label }}</summary>
+    <ul class="past-list">
+      {% for m in session.matches %}
+      <li>
+        <span><strong>{{ m.player1 }}</strong> {% if let Some(r) = m.result %}{{ r }}{% else %}–{% endif %} <strong>{{ m.player2 }}</strong></span>
+        <span class="muted small">
+          {% if m.winner_name.is_empty() %}geen voorspelling{% else %}jij: {{ m.winner_name }}{% if !m.score.is_empty() %} ({{ m.score }}){% endif %}{% if m.joker %} 🃏{% endif %}{% endif %}
+          {% if let Some(p) = m.points %} · {{ p }} pt{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

@@ -20,3 +20,7 @@ cookie_secure = true
 
 # Session lifetime in days.
 session_days = 30
+
+# Hourly VACUUM INTO snapshots (default: backup/ next to the database).
+backup_dir = "/var/lib/oche/backup"
+backup_keep = 48

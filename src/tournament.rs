@@ -127,6 +127,15 @@ pub fn scoring_label(key: &str) -> &'static str {
 pub struct Scoring(HashMap<String, f64>);
 
 impl Scoring {
+    pub fn new(values: HashMap<String, f64>) -> Self {
+        Self(values)
+    }
+
+    /// Only the built-in defaults.
+    pub fn defaults() -> Self {
+        Self(HashMap::new())
+    }
+
     pub fn get(&self, key: &str) -> f64 {
         self.0.get(key).copied().unwrap_or_else(|| {
             SCORING_DEFAULTS

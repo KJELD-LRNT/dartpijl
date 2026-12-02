@@ -13,6 +13,7 @@ Usage: oche [--config <path>] <command>
 Commands:
   serve                      Run the web server (default)
   migrate                    Run database migrations and exit
+  backup                     Write a database snapshot now and exit
   invite [options]           Create an invite link and print it
       --admin                The invite grants admin rights
       --uses <n>             Number of registrations allowed (default 1)
@@ -25,6 +26,7 @@ file the built-in defaults are used.";
 enum Command {
     Serve,
     Migrate,
+    Backup,
     Invite(NewInvite),
 }
 
@@ -58,13 +60,14 @@ fn parse_args() -> anyhow::Result<Args> {
             "--uses" => invite.max_uses = value(&mut args, "--uses")?.parse()?,
             "--days" => invite.valid_days = value(&mut args, "--days")?.parse()?,
             "--note" => invite.note = Some(value(&mut args, "--note")?),
-            "serve" | "migrate" | "invite" if command.is_none() => command = Some(arg),
+            "serve" | "migrate" | "backup" | "invite" if command.is_none() => command = Some(arg),
             other => bail!("unknown argument `{other}`\n\n{USAGE}"),
         }
     }
     let command = match command.as_deref() {
         None | Some("serve") => Command::Serve,
         Some("migrate") => Command::Migrate,
+        Some("backup") => Command::Backup,
         Some(_) => Command::Invite(invite),
     };
     Ok(Args { config, command })
@@ -103,6 +106,10 @@ async fn main() -> anyhow::Result<()> {
     match args.command {
         Command::Migrate => {
             println!("Database is up to date.");
+        }
+        Command::Backup => {
+            let path = oche::backup::run(&pool, &config.backup_dir(), config.backup_keep).await?;
+            println!("{}", path.display());
         }
         Command::Invite(invite) => {
             let admin = invite.grants_admin;

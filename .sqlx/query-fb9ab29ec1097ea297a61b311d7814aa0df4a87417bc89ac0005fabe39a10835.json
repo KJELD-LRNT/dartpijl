@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.match_id, s.player_id, s.count_180, s.highest_finish, s.average, s.nine_darter\n         FROM match_stats s JOIN matches m ON m.id = s.match_id WHERE m.tournament_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "match_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "match_stats",
+            "name": "match_id"
+          }
+        }
+      },
+      {
+        "name": "player_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "match_stats",
+            "name": "player_id"
+          }
+        }
+      },
+      {
+        "name": "count_180",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "match_stats",
+            "name": "count_180"
+          }
+        }
+      },
+      {
+        "name": "highest_finish",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "match_stats",
+            "name": "highest_finish"
+          }
+        }
+      },
+      {
+        "name": "average",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "match_stats",
+            "name": "average"
+          }
+        }
+      },
+      {
+        "name": "nine_darter",
+        "ordinal": 5,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "match_stats",
+            "name": "nine_darter"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "fb9ab29ec1097ea297a61b311d7814aa0df4a87417bc89ac0005fabe39a10835"
+}

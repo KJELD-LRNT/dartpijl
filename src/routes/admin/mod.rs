@@ -1,6 +1,7 @@
 //! Admin area. Reachable only from the admin network and for `is_admin` users.
 
 pub mod players;
+pub mod results;
 pub mod scoring;
 pub mod setup;
 

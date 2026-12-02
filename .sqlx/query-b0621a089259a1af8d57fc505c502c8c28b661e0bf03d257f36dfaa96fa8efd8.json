@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", round, player1_id, sets1 AS \"sets1!\", sets2 AS \"sets2!\",\n                  winner_id AS \"winner_id!\"\n           FROM matches\n           WHERE tournament_id = ? AND status = 'finished'\n             AND winner_id IS NOT NULL AND sets1 IS NOT NULL AND sets2 IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "round",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "round"
+          }
+        }
+      },
+      {
+        "name": "player1_id",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "player1_id"
+          }
+        }
+      },
+      {
+        "name": "sets1!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "sets1"
+          }
+        }
+      },
+      {
+        "name": "sets2!",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "sets2"
+          }
+        }
+      },
+      {
+        "name": "winner_id!",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "winner_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b0621a089259a1af8d57fc505c502c8c28b661e0bf03d257f36dfaa96fa8efd8"
+}

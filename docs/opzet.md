@@ -212,10 +212,10 @@ Het plan heeft 9 dagen tot de eerste pijl. De invites gaan uiterlijk zondag 6 de
 
 **Fase 2 – Toernooimotor (zo 6 – wo 9 dec)**
 
-- [ ] `/voorspellen` per sessie + joker, slot op `start_at`
-- [ ] `/admin/uitslagen`: sets + stats, winnaar schuift door via `next_match_id`
-- [ ] Scoring-engine als pure functie (`fn score(&Toernooi, &Deelnemer) -> Punten`) met unittests per regel
-- [ ] Klassement + cache, herberekenen na elke uitslag
+- [x] `/voorspellen` per sessie + joker, slot op `start_at`
+- [x] `/admin/uitslagen`: sets + stats, winnaar schuift door via `next_match_id`
+- [x] Scoring-engine als pure functie (`fn score(&Toernooi, &Deelnemer) -> Punten`) met unittests per regel
+- [x] Klassement + cache, herberekenen na elke uitslag
 - [ ] Uurlijkse `VACUUM INTO`-back-up + PBS-job
 
 **Fase 3 – Generale repetitie (do 10 dec)**

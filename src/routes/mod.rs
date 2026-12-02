@@ -4,6 +4,7 @@ mod account;
 mod admin;
 mod bonus;
 mod home;
+mod predict;
 mod team;
 
 use std::sync::Arc;
@@ -84,6 +85,8 @@ pub fn router(state: AppState) -> Router {
             "/scoring",
             get(admin::scoring::form).post(admin::scoring::save),
         )
+        .route("/uitslagen", get(admin::results::list))
+        .route("/uitslagen/{id}", post(admin::results::save))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             require_admin_network,
@@ -93,6 +96,7 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(home::index))
         .route("/team", get(team::show).post(team::save))
         .route("/bonus", get(bonus::show).post(bonus::save))
+        .route("/voorspellen", get(predict::show).post(predict::save))
         .route("/healthz", get(healthz))
         .route("/static/oche.css", get(stylesheet))
         .route("/logout", post(account::logout))

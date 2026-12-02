@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO predictions (user_id, match_id, winner_id, sets_winner, sets_loser, joker, updated_at)\n                     VALUES (?, ?, ?, ?, ?, ?, ?)\n                     ON CONFLICT (user_id, match_id) DO UPDATE SET\n                         winner_id = excluded.winner_id, sets_winner = excluded.sets_winner,\n                         sets_loser = excluded.sets_loser, joker = excluded.joker,\n                         updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "fa11d2ad9cf71f7939a8e0a357fc9584618876714694fa802ed3cf61beca5f88"
+}

@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT p.match_id, p.winner_id, p.sets_winner, p.sets_loser, p.joker\n         FROM predictions p JOIN matches m ON m.id = p.match_id\n         WHERE m.tournament_id = ? AND p.user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "match_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "predictions",
+            "name": "match_id"
+          }
+        }
+      },
+      {
+        "name": "winner_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "predictions",
+            "name": "winner_id"
+          }
+        }
+      },
+      {
+        "name": "sets_winner",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "predictions",
+            "name": "sets_winner"
+          }
+        }
+      },
+      {
+        "name": "sets_loser",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "predictions",
+            "name": "sets_loser"
+          }
+        }
+      },
+      {
+        "name": "joker",
+        "ordinal": 4,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "predictions",
+            "name": "joker"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0f800dfaf31ca1e7b59414dd2e325920a8059f3ed88b29036350f0f1b07340d2"
+}

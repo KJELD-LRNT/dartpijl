@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.id AS \"id!\", u.name FROM users u\n           WHERE EXISTS (SELECT 1 FROM teams t WHERE t.user_id = u.id AND t.tournament_id = ?1)\n              OR EXISTS (SELECT 1 FROM predictions p JOIN matches m ON m.id = p.match_id\n                         WHERE p.user_id = u.id AND m.tournament_id = ?1)\n              OR EXISTS (SELECT 1 FROM bonus_answers a JOIN bonus_questions q ON q.id = a.question_id\n                         WHERE a.user_id = u.id AND q.tournament_id = ?1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b189da01bcdde4f5164090786b5fa37bc5fa600a02b71609e1a6453dfdbd16de"
+}

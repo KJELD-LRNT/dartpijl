@@ -1,0 +1,170 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT m.id AS \"id!\", m.round, m.slot, m.player1_id, m.player2_id,\n                  p1.name AS \"player1?\", p2.name AS \"player2?\",\n                  m.best_of, m.start_at, m.sets1, m.sets2, m.winner_id, m.status\n           FROM matches m\n           LEFT JOIN players p1 ON p1.id = m.player1_id\n           LEFT JOIN players p2 ON p2.id = m.player2_id\n           WHERE m.tournament_id = ?\n           ORDER BY m.start_at IS NULL, m.start_at, m.round, m.slot",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "round",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "round"
+          }
+        }
+      },
+      {
+        "name": "slot",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "slot"
+          }
+        }
+      },
+      {
+        "name": "player1_id",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "player1_id"
+          }
+        }
+      },
+      {
+        "name": "player2_id",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "player2_id"
+          }
+        }
+      },
+      {
+        "name": "player1?",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "player2?",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "best_of",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "best_of"
+          }
+        }
+      },
+      {
+        "name": "start_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "start_at"
+          }
+        }
+      },
+      {
+        "name": "sets1",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "sets1"
+          }
+        }
+      },
+      {
+        "name": "sets2",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "sets2"
+          }
+        }
+      },
+      {
+        "name": "winner_id",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "winner_id"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "d3e51c31c06b189ecb9fe6ede095b799d5ef9a0562aadfaf6e2499495bf70730"
+}

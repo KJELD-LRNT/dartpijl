@@ -64,7 +64,7 @@ pub async fn answers(
 }
 
 /// Finishes that cannot be checked out with three darts.
-const IMPOSSIBLE_FINISHES: [i64; 7] = [159, 162, 163, 165, 166, 168, 169];
+pub const IMPOSSIBLE_FINISHES: [i64; 7] = [159, 162, 163, 165, 166, 168, 169];
 
 /// The raw form input for one question.
 #[derive(Debug, Default, Clone)]

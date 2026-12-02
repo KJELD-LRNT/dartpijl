@@ -158,6 +158,7 @@ pub async fn save(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    crate::standings::refresh(&state.db, t.id).await?;
     page(
         &state,
         &user,

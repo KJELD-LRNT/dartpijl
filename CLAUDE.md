@@ -34,6 +34,14 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/draw.rs`: draw CSV parsing (pure) and import into players + the full
   knock-out tree (`next_match_id`).
 - `src/team.rs`, `src/bonus.rs`: validation as pure functions, plus persistence.
+- `src/scoring.rs`: the scoring engine, pure functions only (team, predictions,
+  bonus, ranking/tiebreak, answers derived from results). Every rule has a test.
+- `src/standings.rs`: loads the engine input from the database and rewrites
+  `standings_cache`; call `standings::refresh` after anything that changes points.
+- `src/results.rs`: result validation and saving; moves the winner into
+  `next_match_id` and refuses changes that would break a played next match.
+- `src/predictions.rs`: sessions, locking at `start_at`, joker limits.
+- `src/backup.rs`: hourly `VACUUM INTO` snapshots (`oche backup` for a manual one).
 - `src/routes/`: one module per screen; `routes/admin/` for the admin area.
 - Times shown in and entered through the UI are Dutch local time
   (`time_util::format_dutch*`, `parse_dutch_local`); the draw CSV uses GMT.

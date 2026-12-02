@@ -47,5 +47,7 @@ See [`oche.example.toml`](oche.example.toml). The config path is taken from
    admins reach the LXC directly over Tailscale.
 5. Monitor `GET /healthz`.
 
-Backups: daily PBS snapshot of the LXC; hourly `VACUUM INTO` snapshots follow
-in phase 2.
+Backups: daily PBS snapshot of the LXC, plus an hourly `VACUUM INTO` snapshot
+in `backup_dir` (default `/var/lib/oche/backup`, newest 48 kept). `oche backup`
+writes one on demand. To restore: stop the service, copy a snapshot over
+`oche.db` (remove `oche.db-wal`/`-shm`), start the service.

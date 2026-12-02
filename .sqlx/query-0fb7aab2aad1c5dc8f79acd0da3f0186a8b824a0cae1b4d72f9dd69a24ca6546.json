@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM match_stats WHERE match_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "0fb7aab2aad1c5dc8f79acd0da3f0186a8b824a0cae1b4d72f9dd69a24ca6546"
+}

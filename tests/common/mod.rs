@@ -125,3 +125,96 @@ pub async fn register(t: &TestApp, token: &str, email: &str) -> String {
     let session = cookie(&reply, "oche_session").expect("session cookie");
     format!("{csrf}; {session}")
 }
+
+// ---------------------------------------------------------------------------
+// Tournament fixtures
+// ---------------------------------------------------------------------------
+
+pub fn sample_csv() -> String {
+    let mut csv = String::from("ronde;slot;speler1;seed1;speler2;seed2;start_at\n");
+    for slot in 1..=64 {
+        let seed = if slot <= 32 {
+            slot.to_string()
+        } else {
+            String::new()
+        };
+        let other = match slot % 3 {
+            0 => "F",
+            1 => "E",
+            _ => "",
+        };
+        csv.push_str(&format!(
+            "1;{slot};Speler {slot};{seed};Uitdager {slot};{other};2030-12-11 19:00\n"
+        ));
+    }
+    csv
+}
+
+pub fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => (b as char).to_string(),
+            b' ' => "+".to_owned(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+pub struct Setup {
+    pub t: TestApp,
+    pub admin: String,
+    pub csrf: String,
+}
+
+/// Admin on the tailnet creates a tournament with a future deadline and
+/// imports the draw.
+pub async fn setup() -> Setup {
+    let t = test_app("100.100.1.1:5000").await;
+    let token = invite(&t.state, true).await;
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let csrf = csrf_value(admin.split("; ").next().expect("csrf")).to_owned();
+
+    let form = format!(
+        "csrf={csrf}&name=WK+Test&start_at=2030-12-11T13%3A30&deadline_at=2030-12-11T13%3A30"
+    );
+    let reply = send(&t.app, post("/admin/toernooi", &admin, &form)).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert!(reply.body.contains("Toernooi aangemaakt"), "{}", reply.body);
+
+    let form = format!("csrf={csrf}&csv={}", encode(&sample_csv()));
+    let reply = send(&t.app, post("/admin/import", &admin, &form)).await;
+    assert!(
+        reply.body.contains("Loting geïmporteerd: 64 partijen"),
+        "{}",
+        reply.body
+    );
+    Setup { t, admin, csrf }
+}
+
+pub async fn players_in(t: &TestApp, category: &str) -> Vec<i64> {
+    sqlx::query_scalar::<_, i64>("SELECT id FROM players WHERE category = ? ORDER BY id")
+        .bind(category)
+        .fetch_all(&t.state.db)
+        .await
+        .expect("players")
+}
+
+pub async fn full_team(t: &TestApp) -> Vec<i64> {
+    let mut picks = Vec::new();
+    for c in ["A", "B", "C", "D", "E", "F"] {
+        picks.extend(players_in(t, c).await.into_iter().take(2));
+    }
+    picks
+}
+
+pub fn team_form(csrf: &str, picks: &[i64], captain: Option<i64>) -> String {
+    let mut form = format!("csrf={csrf}");
+    for p in picks {
+        form.push_str(&format!("&player={p}"));
+    }
+    if let Some(c) = captain {
+        form.push_str(&format!("&captain={c}"));
+    }
+    form
+}

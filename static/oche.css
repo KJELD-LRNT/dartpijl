@@ -123,3 +123,30 @@ form.row button { padding: 6px 12px; }
 /* Keep long legends inside the card instead of on its border. */
 fieldset.card > legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; }
 fieldset.card > legend + * { clear: both; }
+
+/* Phase 2 */
+form.session > h2 { margin: 24px 0 8px; }
+.winner-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.winner-choice label { border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-weight: 600; }
+.winner-choice label:has(input:checked) { border-color: var(--accent); background: var(--notice); }
+.row-inline { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; }
+.row-inline label:first-child { flex: 1 1 160px; }
+fieldset.match.has-joker { border-color: var(--accent); }
+details { border-top: 1px solid var(--border); padding: 8px 0; }
+summary { cursor: pointer; font-weight: 600; }
+.past-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.past-list li { display: flex; flex-direction: column; }
+.standings td.num, .standings th.num { text-align: right; }
+.standings .me { background: var(--notice); }
+.move-up { color: var(--accent); font-size: 0.8rem; }
+.move-down { color: var(--danger); font-size: 0.8rem; }
+.result-form .players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.result-form .player-box { border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: grid; gap: 6px; }
+.result-form .player-box .name { font-weight: 700; }
+.result-form label { font-weight: 400; font-size: 0.85rem; }
+.result-form .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+button.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.round-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.round-tabs a { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; font-size: 0.9rem; }
+.round-tabs a.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.status-finished legend::after { content: " ✓"; color: var(--accent); }

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT start_at FROM matches WHERE id = ? AND tournament_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "start_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "start_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "72600cb640fbe5815eee5127cc991b1e046a7b970b2ea81f3d1c21ea920e8db0"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT tp.team_id, tp.player_id FROM team_picks tp\n         JOIN teams t ON t.id = tp.team_id WHERE t.tournament_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "team_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "team_picks",
+            "name": "team_id"
+          }
+        }
+      },
+      {
+        "name": "player_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "team_picks",
+            "name": "player_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6c29c51ffb6540d76bb08bee0857d55a4256521fafcaaab9fb1405d185cb8bc4"
+}

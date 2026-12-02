@@ -22,11 +22,35 @@
     {% endif %}
   </ul>
   {% else %}
-  <p>De deadline is voorbij: teams en bonusvragen staan vast.</p>
+  <p>De deadline is voorbij: teams en bonusvragen staan vast. <a href="/voorspellen">Naar voorspellen</a></p>
   {% endif %}
   {% else %}
   <p>De WK Darts Poule 2026/27 begint op vrijdag 11 december. Zodra de beheerder het toernooi heeft klaargezet, kun je hier je team kiezen.</p>
   {% endif %}
-  <p class="muted">Het klassement verschijnt hier zodra de eerste pijl gegooid is.</p>
+  {% if finished_matches == 0 %}
+  <p class="muted">Het klassement verschijnt hier zodra de eerste uitslag binnen is.</p>
+  {% endif %}
 </section>
+
+{% if finished_matches > 0 && !standings.is_empty() %}
+<section class="card">
+  <h2>Klassement</h2>
+  <p class="muted small">Na {{ finished_matches }} van 127 partijen.</p>
+  <div class="table-wrap"><table class="standings">
+    <thead><tr><th>#</th><th>Naam</th><th class="num">Team</th><th class="num">Voorsp.</th><th class="num">Bonus</th><th class="num">Totaal</th></tr></thead>
+    <tbody>
+    {% for r in standings %}
+      <tr{% if r.me %} class="me"{% endif %}>
+        <td>{{ r.rank }}{% if r.movement > 0 %} <span class="move-up" title="gestegen">▲{{ r.movement }}</span>{% else if r.movement < 0 %} <span class="move-down" title="gedaald">▼{{ -r.movement }}</span>{% endif %}</td>
+        <td>{{ r.name }}</td>
+        <td class="num">{{ r.team }}</td>
+        <td class="num">{{ r.predictions }}</td>
+        <td class="num">{{ r.bonus }}</td>
+        <td class="num"><strong>{{ r.total }}</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
 {% endblock %}

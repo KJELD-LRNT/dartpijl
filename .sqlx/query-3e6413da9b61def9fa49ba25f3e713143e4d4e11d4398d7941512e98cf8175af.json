@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", code, kind, rule, points, points_near, margin, correct_answer\n           FROM bonus_questions WHERE tournament_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "code",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "rule",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "rule"
+          }
+        }
+      },
+      {
+        "name": "points",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "points"
+          }
+        }
+      },
+      {
+        "name": "points_near",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "points_near"
+          }
+        }
+      },
+      {
+        "name": "margin",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "margin"
+          }
+        }
+      },
+      {
+        "name": "correct_answer",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "correct_answer"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "3e6413da9b61def9fa49ba25f3e713143e4d4e11d4398d7941512e98cf8175af"
+}
