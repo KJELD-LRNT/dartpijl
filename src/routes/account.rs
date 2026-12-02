@@ -146,20 +146,7 @@ pub struct RegisterForm {
 }
 
 fn validate_registration(form: &RegisterForm) -> Result<(), &'static str> {
-    let name = form.name.trim();
-    let email = form.email.trim();
-    if name.is_empty() || name.chars().count() > 40 {
-        return Err("Vul een naam in van maximaal 40 tekens.");
-    }
-    if email.len() > 254 || !email.contains('@') || email.starts_with('@') || email.ends_with('@') {
-        return Err("Vul een geldig e-mailadres in.");
-    }
-    if form.password.chars().count() < MIN_PASSWORD_LEN {
-        return Err("Je wachtwoord moet minimaal 10 tekens lang zijn.");
-    }
-    if form.password.len() > 1024 {
-        return Err("Je wachtwoord is te lang.");
-    }
+    crate::users::validate(&form.name, &form.email, &form.password)?;
     if form.password != form.password_confirm {
         return Err("De wachtwoorden komen niet overeen.");
     }

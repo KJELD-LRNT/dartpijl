@@ -19,6 +19,9 @@ Commands:
                              live database is not opened.
   sync [--date YYYY-MM-DD]   Fetch results and start times from DataSportsAPI
                              now (default: today and the coming days)
+  create-user --name <n> --email <e> [--admin]
+                             Create an account; the password is read from
+                             DARTPIJL_PASSWORD or the first line of stdin
   invite [options]           Create an invite link and print it
       --admin                The invite grants admin rights
       --uses <n>             Number of registrations allowed (default 1)
@@ -49,6 +52,11 @@ enum Command {
     Sync {
         date: Option<String>,
     },
+    CreateUser {
+        name: Option<String>,
+        email: Option<String>,
+        admin: bool,
+    },
     Simulate {
         participants: usize,
         seed: u64,
@@ -73,6 +81,8 @@ fn parse_args() -> anyhow::Result<Args> {
     let mut report = PathBuf::from("simulatie-rapport.md");
     let mut file = None;
     let mut date = None;
+    let mut name = None;
+    let mut email = None;
     let mut invite = NewInvite {
         created_by: None,
         max_uses: 1,
@@ -95,6 +105,8 @@ fn parse_args() -> anyhow::Result<Args> {
             }
             "--file" => file = Some(PathBuf::from(value(&mut args, "--file")?)),
             "--date" => date = Some(value(&mut args, "--date")?),
+            "--name" => name = Some(value(&mut args, "--name")?),
+            "--email" => email = Some(value(&mut args, "--email")?),
             // Accepted for symmetry with kwartje; the newest is the default.
             "--latest" => file = None,
             "--config" => config = Some(PathBuf::from(value(&mut args, "--config")?)),
@@ -106,7 +118,8 @@ fn parse_args() -> anyhow::Result<Args> {
             "--uses" => invite.max_uses = value(&mut args, "--uses")?.parse()?,
             "--days" => invite.valid_days = value(&mut args, "--days")?.parse()?,
             "--note" => invite.note = Some(value(&mut args, "--note")?),
-            "serve" | "migrate" | "backup" | "restore-test" | "simulate" | "sync" | "invite"
+            "serve" | "migrate" | "backup" | "restore-test" | "simulate" | "sync"
+            | "create-user" | "invite"
                 if command.is_none() =>
             {
                 command = Some(arg)
@@ -120,6 +133,11 @@ fn parse_args() -> anyhow::Result<Args> {
         Some("backup") => Command::Backup,
         Some("restore-test") => Command::RestoreTest { file },
         Some("sync") => Command::Sync { date },
+        Some("create-user") => Command::CreateUser {
+            name,
+            email,
+            admin: invite.grants_admin,
+        },
         Some("simulate") => Command::Simulate {
             participants,
             seed,
@@ -195,6 +213,24 @@ async fn main() -> anyhow::Result<()> {
 
     match args.command {
         Command::RestoreTest { .. } => {}
+        Command::CreateUser { name, email, admin } => {
+            let name = name.context("--name is required")?;
+            let email = email.context("--email is required")?;
+            let password = match std::env::var("DARTPIJL_PASSWORD") {
+                Ok(p) => p,
+                Err(_) => {
+                    let mut line = String::new();
+                    std::io::stdin()
+                        .read_line(&mut line)
+                        .context("cannot read the password from stdin")?;
+                    line.trim_end_matches(['\r', '\n']).to_owned()
+                }
+            };
+            match dartpijl::users::create(&pool, &name, &email, &password, admin).await {
+                Ok(id) => println!("{id}"),
+                Err(err) => bail!("{err}"),
+            }
+        }
         Command::Sync { date } => {
             let key = config.sync_key().context(
                 "no DataSportsAPI key: set datasportsapi_key or DARTPIJL_DATASPORTSAPI_KEY",
