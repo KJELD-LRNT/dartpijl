@@ -66,7 +66,7 @@ fn csv_response(file: &str, records: Vec<Vec<String>>) -> AppResult<Response> {
             (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"oche-{file}\""),
+                format!("attachment; filename=\"dartpijl-{file}\""),
             ),
         ],
         body,

@@ -1,14 +1,14 @@
 //! The dress rehearsal must produce a complete tournament whose points the
 //! independent SQL check agrees with.
 
-use oche::db;
-use oche::simulate::{self, Options};
+use dartpijl::db;
+use dartpijl::simulate::{self, Options};
 
 fn options(seed: u64) -> Options {
     Options {
         participants: 8,
         seed,
-        public_url: "http://oche.test".to_owned(),
+        public_url: "http://dartpijl.test".to_owned(),
     }
 }
 
@@ -19,7 +19,11 @@ async fn simulation_is_complete_and_consistent() {
     assert_eq!(summary.finished_matches, 127);
     assert!(summary.mismatches.is_empty(), "{:?}", summary.mismatches);
     assert!(!summary.champion.is_empty());
-    assert!(summary.admin_invite.starts_with("http://oche.test/invite/"));
+    assert!(
+        summary
+            .admin_invite
+            .starts_with("http://dartpijl.test/invite/")
+    );
     assert!(
         summary
             .report

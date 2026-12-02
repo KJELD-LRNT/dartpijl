@@ -1,4 +1,4 @@
-//! Runtime configuration, loaded from `oche.toml`.
+//! Runtime configuration, loaded from `dartpijl.toml`.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -55,7 +55,7 @@ pub struct Config {
 }
 
 fn default_database_path() -> PathBuf {
-    PathBuf::from("oche.db")
+    PathBuf::from("dartpijl.db")
 }
 
 fn default_bind() -> SocketAddr {
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn example_config_parses() {
-        let text = include_str!("../oche.example.toml");
+        let text = include_str!("../dartpijl.example.toml");
         let config = Config::from_toml(text).expect("example config must parse");
         assert!(!config.public_url.ends_with('/'));
     }

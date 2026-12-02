@@ -7,10 +7,10 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
 use axum::http::{Request, StatusCode, header};
+use dartpijl::config::Config;
+use dartpijl::invites::{self, NewInvite};
+use dartpijl::{AppState, db};
 use http_body_util::BodyExt;
-use oche::config::Config;
-use oche::invites::{self, NewInvite};
-use oche::{AppState, db};
 use tower::ServiceExt;
 
 pub struct TestApp {
@@ -22,12 +22,12 @@ pub async fn test_app(peer: &str) -> TestApp {
     let pool = db::connect_in_memory().await.expect("database");
     let config = Config {
         cookie_secure: false,
-        public_url: "http://oche.test".to_owned(),
+        public_url: "http://dartpijl.test".to_owned(),
         ..Config::default()
     };
     let state = AppState::new(pool, config);
     let peer: SocketAddr = peer.parse().expect("peer address");
-    let app = oche::router(state.clone()).layer(MockConnectInfo(peer));
+    let app = dartpijl::router(state.clone()).layer(MockConnectInfo(peer));
     TestApp { app, state }
 }
 
@@ -115,14 +115,16 @@ pub async fn invite(state: &AppState, admin: bool) -> String {
 pub async fn register(t: &TestApp, token: &str, email: &str) -> String {
     let page = send(&t.app, get(&format!("/invite/{token}"), "")).await;
     assert_eq!(page.status, StatusCode::OK);
-    let csrf = cookie(&page, "oche_csrf").expect("csrf cookie").to_owned();
+    let csrf = cookie(&page, "dartpijl_csrf")
+        .expect("csrf cookie")
+        .to_owned();
     let form = format!(
         "csrf={}&name=Piet&email={email}&password=geheim-wachtwoord&password_confirm=geheim-wachtwoord",
         csrf_value(&csrf)
     );
     let reply = send(&t.app, post(&format!("/invite/{token}"), &csrf, &form)).await;
     assert_eq!(reply.status, StatusCode::SEE_OTHER, "body: {}", reply.body);
-    let session = cookie(&reply, "oche_session").expect("session cookie");
+    let session = cookie(&reply, "dartpijl_session").expect("session cookie");
     format!("{csrf}; {session}")
 }
 

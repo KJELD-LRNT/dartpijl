@@ -8,15 +8,15 @@
   {% else %}
   <p class="muted">{{ teams }} teams. C = aantal keer aanvoerder.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Speler</th><th>Cat.</th><th class="num">Gekozen</th><th class="num">C</th><th>Status</th></tr></thead>
+    <thead><tr><th>Speler</th><th class="detail">Cat.</th><th class="num">Gekozen</th><th class="num" title="Aantal keer aanvoerder">C</th><th class="detail">Status</th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr{% if r.out %} class="muted"{% endif %}>
         <td>{{ r.name }} <span class="muted small">{% if !r.seed.is_empty() %}#{{ r.seed }} {% endif %}{{ r.country }}</span></td>
-        <td>{{ r.category }}</td>
+        <td class="detail">{{ r.category }}</td>
         <td class="num">{{ r.pick_pct }}% <span class="muted small">({{ r.picks }})</span></td>
         <td class="num">{{ r.captains }}</td>
-        <td class="small">{{ r.status }}</td>
+        <td class="small detail">{{ r.status }}</td>
       </tr>
     {% endfor %}
     </tbody>

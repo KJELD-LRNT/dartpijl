@@ -6,7 +6,7 @@ use anyhow::Context;
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
-const PREFIX: &str = "oche-";
+const PREFIX: &str = "dartpijl-";
 const SUFFIX: &str = ".db";
 
 fn file_name(at: OffsetDateTime) -> String {
@@ -76,12 +76,12 @@ pub struct RestoreReport {
 /// and the live database are never touched.
 pub async fn restore_test(snapshot: &Path) -> anyhow::Result<RestoreReport> {
     let scratch = std::env::temp_dir().join(format!(
-        "oche-restore-test-{}-{}",
+        "dartpijl-restore-test-{}-{}",
         std::process::id(),
         OffsetDateTime::now_utc().unix_timestamp()
     ));
     tokio::fs::create_dir_all(&scratch).await?;
-    let copy = scratch.join("oche.db");
+    let copy = scratch.join("dartpijl.db");
     let result = async {
         tokio::fs::copy(snapshot, &copy)
             .await
@@ -151,18 +151,18 @@ mod tests {
     fn names_sort_by_time() {
         let a = file_name(OffsetDateTime::from_unix_timestamp(1_796_992_200).expect("ts"));
         let b = file_name(OffsetDateTime::from_unix_timestamp(1_797_015_600).expect("ts"));
-        assert_eq!(a, "oche-20261211-123000.db");
+        assert_eq!(a, "dartpijl-20261211-123000.db");
         assert!(a < b);
     }
 
     #[tokio::test]
     async fn snapshot_and_prune() {
-        let dir = std::env::temp_dir().join(format!("oche-backup-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dartpijl-backup-test-{}", std::process::id()));
         let _ = tokio::fs::remove_dir_all(&dir).await;
         tokio::fs::create_dir_all(&dir).await.expect("dir");
         for name in [
-            "oche-20200101-000000.db",
-            "oche-20200101-010000.db",
+            "dartpijl-20200101-000000.db",
+            "dartpijl-20200101-010000.db",
             "other.txt",
         ] {
             tokio::fs::write(dir.join(name), b"x").await.expect("write");
@@ -172,7 +172,7 @@ mod tests {
         let source_dir = dir.with_extension("src");
         let _ = tokio::fs::remove_dir_all(&source_dir).await;
         tokio::fs::create_dir_all(&source_dir).await.expect("dir");
-        let db = crate::db::connect(&source_dir.join("oche.db"))
+        let db = crate::db::connect(&source_dir.join("dartpijl.db"))
             .await
             .expect("db");
         let path = run(&db, &dir, 2).await.expect("backup");
@@ -195,7 +195,7 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left.len(), 2, "{left:?}");
-        assert_eq!(left[0], "oche-20200101-010000.db");
+        assert_eq!(left[0], "dartpijl-20200101-010000.db");
         assert!(dir.join("other.txt").exists());
 
         // The newest snapshot restores cleanly with this binary.
@@ -204,7 +204,7 @@ mod tests {
         let report = restore_test(&newest).await.expect("restore test");
         assert_eq!(report.users, 0);
         // A broken file does not.
-        tokio::fs::write(dir.join("oche-29990101-000000.db"), b"not a database")
+        tokio::fs::write(dir.join("dartpijl-29990101-000000.db"), b"not a database")
             .await
             .expect("write");
         let broken = latest(&dir).await.expect("latest").expect("a snapshot");

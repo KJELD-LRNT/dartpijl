@@ -382,6 +382,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "dartpijl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "askama",
+ "axum",
+ "axum-extra",
+ "csv",
+ "hex",
+ "http-body-util",
+ "ipnet",
+ "rand 0.10.4",
+ "serde",
+ "sha2",
+ "sqlx",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "toml",
+ "tower",
+ "tower-http",
+ "tower_governor",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "dashmap"
 version = "6.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1102,34 +1130,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7216bd11cbda54ccabcab84d523dc93b858ec75ecfb3a7d89513fa22464da396"
 dependencies = [
  "objc2-core-foundation",
-]
-
-[[package]]
-name = "oche"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "argon2",
- "askama",
- "axum",
- "axum-extra",
- "csv",
- "hex",
- "http-body-util",
- "ipnet",
- "rand 0.10.4",
- "serde",
- "sha2",
- "sqlx",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "toml",
- "tower",
- "tower-http",
- "tower_governor",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]

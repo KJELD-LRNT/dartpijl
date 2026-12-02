@@ -14,7 +14,7 @@ use crate::error::AppError;
 use crate::state::AppState;
 use crate::time_util::{DAY, now};
 
-pub const SESSION_COOKIE: &str = "oche_session";
+pub const SESSION_COOKIE: &str = "dartpijl_session";
 pub const MIN_PASSWORD_LEN: usize = 10;
 
 // ---------------------------------------------------------------------------

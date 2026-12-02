@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Oche installer and updater (same layout as the kwartje installer).
+# Dartpijl installer and updater (same layout as the kwartje installer).
 #
 #   curl -fsSL https://raw.githubusercontent.com/KJELD-LRNT/dartpijl/main/install.sh | sudo bash
 #   curl -fsSL …/install.sh | sudo bash -s -- --version v0.1.1
@@ -8,26 +8,26 @@
 set -Eeuo pipefail
 
 SCRIPT_VERSION="1"
-REPO="${OCHE_REPO:-KJELD-LRNT/dartpijl}"
+REPO="${DARTPIJL_REPO:-KJELD-LRNT/dartpijl}"
 API="https://api.github.com/repos/${REPO}"
 
-BIN=/usr/local/bin/oche
-LIB=/usr/local/lib/oche
-DOC=/usr/local/share/doc/oche
-ETC_DIR=/etc/oche
-CONFIG=$ETC_DIR/oche.toml
-DATA=/var/lib/oche
-DB=$DATA/oche.db
+BIN=/usr/local/bin/dartpijl
+LIB=/usr/local/lib/dartpijl
+DOC=/usr/local/share/doc/dartpijl
+ETC_DIR=/etc/dartpijl
+CONFIG=$ETC_DIR/dartpijl.toml
+DATA=/var/lib/dartpijl
+DB=$DATA/dartpijl.db
 BACKUPS=$DATA/backup
 UNITS=/etc/systemd/system
-LOG=/var/log/oche-install.log
-SVC_USER=oche
+LOG=/var/log/dartpijl-install.log
+SVC_USER=dartpijl
 
 ASSUME_YES=0
 WANT_VERSION=""
 MODE=""
 PURGE=0
-ARCHIVE="${OCHE_ARCHIVE:-}"
+ARCHIVE="${DARTPIJL_ARCHIVE:-}"
 INCLUDE_PRE=0
 WORK=""
 HAS_SYSTEMD=1
@@ -53,12 +53,12 @@ trap cleanup EXIT
 trap 'printf "%s✗ Onverwachte fout op regel %s: %s (zie %s)%s\n" "$RED" "$LINENO" "$BASH_COMMAND" "$LOG" "$R" >&2; log "unexpected failure at line $LINENO: $BASH_COMMAND"' ERR
 
 # Questions are read from the terminal, also with `curl | bash` (stdin is
-# then the script): fd 3 for answers, fd 4 for prompts. OCHE_TTY=<file>
+# then the script): fd 3 for answers, fd 4 for prompts. DARTPIJL_TTY=<file>
 # reads the answers from a file instead (tests).
 TTY_OK=0
 open_tty() {
-  if [ -n "${OCHE_TTY:-}" ]; then
-    exec 3<"$OCHE_TTY" 4>&2; TTY_OK=1
+  if [ -n "${DARTPIJL_TTY:-}" ]; then
+    exec 3<"$DARTPIJL_TTY" 4>&2; TTY_OK=1
   elif { exec 3</dev/tty 4>/dev/tty; } 2>/dev/null; then
     TTY_OK=1
   fi
@@ -92,23 +92,23 @@ confirm() {
 
 usage() {
   cat <<EOF
-Oche installer (script $SCRIPT_VERSION)
+Dartpijl installer (script $SCRIPT_VERSION)
 
 Gebruik:  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sudo bash [-s -- opties]
 
-Zonder opties: nieuwe installatie, of bijwerken als Oche al geïnstalleerd is.
+Zonder opties: nieuwe installatie, of bijwerken als Dartpijl al geïnstalleerd is.
 
   --version TAG     deze release installeren of erheen bijwerken (ook een oudere)
   --list            beschikbare releases tonen
   --update          direct bijwerken naar de nieuwste release (zonder menu)
-  --uninstall       Oche verwijderen; data, back-ups en configuratie blijven staan
+  --uninstall       Dartpijl verwijderen; data, back-ups en configuratie blijven staan
   --purge           met --uninstall: ook alle data, back-ups, configuratie en de gebruiker
   --pre             ook test-releases (pre-releases) tonen
   --archive FILE    een lokaal releasepakket (.tar.gz) gebruiken in plaats van te downloaden
   --yes             geen vragen: standaardkeuzes (proxy op deze machine, poorten 8080/8081)
 
-Zonder vragen het publieke adres zetten: OCHE_PUBLIC_URL=https://… (sudo -E).
-Een andere repo: OCHE_REPO=eigenaar/naam.
+Zonder vragen het publieke adres zetten: DARTPIJL_PUBLIC_URL=https://… (sudo -E).
+Een andere repo: DARTPIJL_REPO=eigenaar/naam.
   -h, --help        deze hulp
 
 Log: $LOG
@@ -160,7 +160,7 @@ check_os() {
     warn "Besturingssysteem: $name. Getest op Debian 12 en 13; andere versies kunnen werken."
     confirm "Toch doorgaan?" y || die "Gestopt."
   else
-    warn "Besturingssysteem: ${name:-onbekend}${like:+ (lijkt op: $like)}. Oche is getest op Debian 12 en 13."
+    warn "Besturingssysteem: ${name:-onbekend}${like:+ (lijkt op: $like)}. Dartpijl is getest op Debian 12 en 13."
     confirm "Toch doorgaan?" y || die "Gestopt."
   fi
   # The release binary is built on Debian 12 (glibc 2.36).
@@ -261,11 +261,11 @@ show_notes() {
   return 0
 }
 
-# download TAG -> PKG (unpacked folder with oche + deploy/)
+# download TAG -> PKG (unpacked folder with dartpijl + deploy/)
 download() {
   local tag="$1" url sha
-  WORK="$(mktemp -d /tmp/oche-install.XXXXXX)"
-  chmod 0755 "$WORK"   # the oche user runs the new binary for the restore test
+  WORK="$(mktemp -d /tmp/dartpijl-install.XXXXXX)"
+  chmod 0755 "$WORK"   # the dartpijl user runs the new binary for the restore test
   if [ -n "$ARCHIVE" ]; then
     cp "$ARCHIVE" "$WORK/pkg.tar.gz"
     [ -f "$ARCHIVE.sha256" ] && cp "$ARCHIVE.sha256" "$WORK/pkg.tar.gz.sha256"
@@ -288,10 +288,10 @@ download() {
     warn "Geen .sha256 naast het lokale pakket; controle overgeslagen"
   fi
   tar xzf "$WORK/pkg.tar.gz" -C "$WORK"
-  PKG="$(find "$WORK" -mindepth 1 -maxdepth 1 -type d -name 'oche-*' | head -1)"
-  [ -n "$PKG" ] && [ -x "$PKG/oche" ] && [ -d "$PKG/deploy" ] || die "Onverwachte inhoud van het pakket"
-  NEW_VERSION="$("$PKG/oche" --version | awk '{print $2}')" || die "De nieuwe binary start niet op deze machine (glibc?)"
-  ok "Oche $NEW_VERSION uitgepakt"
+  PKG="$(find "$WORK" -mindepth 1 -maxdepth 1 -type d -name 'dartpijl-*' | head -1)"
+  [ -n "$PKG" ] && [ -x "$PKG/dartpijl" ] && [ -d "$PKG/deploy" ] || die "Onverwachte inhoud van het pakket"
+  NEW_VERSION="$("$PKG/dartpijl" --version | awk '{print $2}')" || die "De nieuwe binary start niet op deze machine (glibc?)"
+  ok "Dartpijl $NEW_VERSION uitgepakt"
 }
 
 # ---------- access ----------
@@ -325,17 +325,17 @@ choose_access() {
   cat <<EOF
 
 ${B}Hoe bereiken deelnemers de poule?${R}
-Oche spreekt zelf HTTP; HTTPS regelt je reverse proxy (Pangolin, Caddy, …).
+Dartpijl spreekt zelf HTTP; HTTPS regelt je reverse proxy (Pangolin, Caddy, …).
 Inloggen werkt alleen via HTTPS: de sessiecookie is beveiligd.
 
   ${B}A) De proxy (of Pangolin Newt) draait op deze machine${R} (aanbevolen)
-     Oche luistert alleen op 127.0.0.1 en vertrouwt alleen 127.0.0.1 als proxy.
+     Dartpijl luistert alleen op 127.0.0.1 en vertrouwt alleen 127.0.0.1 als proxy.
 
   ${B}B) De proxy draait op een andere machine${R}
-     Oche luistert op het netwerkadres van deze machine en vertrouwt alleen
+     Dartpijl luistert op het netwerkadres van deze machine en vertrouwt alleen
      het adres van die proxy.
 
-Beheer (/admin) gaat ${B}niet${R} via de proxy maar via Tailscale: Oche opent daarvoor
+Beheer (/admin) gaat ${B}niet${R} via de proxy maar via Tailscale: Dartpijl opent daarvoor
 een tweede poort op 127.0.0.1, die 'tailscale serve' met HTTPS op je tailnet zet.
 
 EOF
@@ -351,17 +351,17 @@ EOF
     A) BIND="127.0.0.1:$PORT"; TRUSTED="127.0.0.1/32" ;;
     B)
       local me; me="$(this_ip)"
-      ask "Netwerkadres van deze machine waarop Oche luistert" "$me"; valid_ip "$REPLY" || die "Ongeldig IP-adres: $REPLY"
+      ask "Netwerkadres van deze machine waarop Dartpijl luistert" "$me"; valid_ip "$REPLY" || die "Ongeldig IP-adres: $REPLY"
       BIND="$REPLY:$PORT"
       ask "IP-adres van de proxy (alleen dat adres wordt vertrouwd)" ""
       valid_ip "$REPLY" || die "Ongeldig IP-adres: $REPLY"
       TRUSTED="$(as_cidr "$REPLY")"
-      warn "Leg het IP-adres van deze machine vast (DHCP-reservering), anders kan de proxy Oche na een herstart niet vinden."
+      warn "Leg het IP-adres van deze machine vast (DHCP-reservering), anders kan de proxy Dartpijl na een herstart niet vinden."
       ;;
     *) die "Kies A of B" ;;
   esac
   while :; do
-    ask "Publiek adres van de poule (voor de uitnodigingslinks)" "${OCHE_PUBLIC_URL:-https://oche.example.nl}"
+    ask "Publiek adres van de poule (voor de uitnodigingslinks)" "${DARTPIJL_PUBLIC_URL:-https://dartpijl.example.nl}"
     [[ "$REPLY" =~ ^https?://[^/[:space:]]+$ ]] && break
     warn "Bijvoorbeeld https://poule.example.nl (zonder / aan het eind)."; [ "$ASSUME_YES" = 1 ] && die "Ongeldig adres"
   done
@@ -379,7 +379,7 @@ setup_tailscale() {
 ${B}Tailscale installeren?${R}
 - Het script draait dan het officiële installatiescript van Tailscale
   (https://tailscale.com/install.sh); dat voegt hun pakketbron toe en
-  installeert 'tailscale'. Oche heeft geen band met Tailscale Inc.
+  installeert 'tailscale'. Dartpijl heeft geen band met Tailscale Inc.
 - Je hebt een eigen Tailscale-account nodig en gaat bij het inloggen akkoord
   met hun voorwaarden (https://tailscale.com/terms).
 EOF
@@ -399,7 +399,7 @@ EOF
   fi
   if [ "$HAS_SYSTEMD" = 1 ] && ! tailscale status >/dev/null 2>&1; then
     say "Log in bij Tailscale: open de link die zo verschijnt en meld je aan."
-    ask "Naam van deze machine in je tailnet" oche
+    ask "Naam van deze machine in je tailnet" dartpijl
     tailscale up --hostname "$REPLY" </dev/null || { warn "tailscale up mislukt; draai het later zelf"; return; }
   fi
   if tailscale serve --bg "$port" >>"$LOG" 2>&1; then
@@ -418,9 +418,9 @@ install_files() {
   install -d -o "$SVC_USER" -g "$SVC_USER" -m 0750 "$DATA" "$BACKUPS"
   install -d -o root -g "$SVC_USER" -m 0750 "$ETC_DIR"
   install -d -m 0755 "$LIB" "$DOC"
-  install -m 0755 "$PKG/oche" "$BIN"
+  install -m 0755 "$PKG/dartpijl" "$BIN"
   install -m 0755 "$d"/restore.sh "$LIB/"
-  install -m 0644 "$d"/INSTALL.md "$d"/oche.example.toml "$DOC/"
+  install -m 0644 "$d"/INSTALL.md "$d"/dartpijl.example.toml "$DOC/"
   local changed=0 f
   for f in "$d"/*.service "$d"/*.timer; do
     if ! cmp -s "$f" "$UNITS/$(basename "$f")"; then install -m 0644 "$f" "$UNITS/"; changed=1; fi
@@ -439,7 +439,7 @@ write_config() {
       -e "s|^trusted_proxies = .*|trusted_proxies = [\"$TRUSTED\"]|" \
       -e "s|^backup_dir = .*|backup_dir = \"$BACKUPS\"|" \
       -e "s|^cookie_secure = .*|cookie_secure = true|" \
-      "$PKG/deploy/oche.example.toml" >"$tmp"
+      "$PKG/deploy/dartpijl.example.toml" >"$tmp"
   install -o root -g "$SVC_USER" -m 0640 "$tmp" "$CONFIG"; rm -f "$tmp"
   grep -q "^bind = \"$BIND\"" "$CONFIG" && grep -q "^admin_bind = " "$CONFIG" || die "Configuratie schrijven mislukt"
   ok "Configuratie geschreven: $CONFIG"
@@ -470,13 +470,13 @@ current_bind() { sed -nE 's/^bind = "([^"]+)".*/\1/p' "$CONFIG" | head -1; }
 current_admin_port() { sed -nE 's/^admin_bind = "[^"]*:([0-9]+)".*/\1/p' "$CONFIG" | head -1; }
 
 start_services() {
-  if [ "$HAS_SYSTEMD" = 0 ]; then warn "Geen systemd: start Oche zelf met: runuser -u $SVC_USER -- $BIN --config $CONFIG serve"; return; fi
+  if [ "$HAS_SYSTEMD" = 0 ]; then warn "Geen systemd: start Dartpijl zelf met: runuser -u $SVC_USER -- $BIN --config $CONFIG serve"; return; fi
   systemctl daemon-reload
-  systemctl enable --now oche.service >>"$LOG" 2>&1
-  systemctl enable --now oche-restore-test.timer >>"$LOG" 2>&1
-  if health "$(current_bind)"; then ok "Oche draait"; else
-    journalctl -u oche.service -n 30 --no-pager || true
-    die "Oche start niet (zie hierboven en $LOG)"
+  systemctl enable --now dartpijl.service >>"$LOG" 2>&1
+  systemctl enable --now dartpijl-restore-test.timer >>"$LOG" 2>&1
+  if health "$(current_bind)"; then ok "Dartpijl draait"; else
+    journalctl -u dartpijl.service -n 30 --no-pager || true
+    die "Dartpijl start niet (zie hierboven en $LOG)"
   fi
   if as_svc "$BIN" --config "$CONFIG" backup >>"$LOG" 2>&1; then
     ok "Eerste back-up gemaakt in $BACKUPS (daarna elk uur vanzelf)"
@@ -495,7 +495,7 @@ do_install() {
   [ -z "$ARCHIVE" ] && show_notes "$TAG"
   download "$TAG"
   if [ "$(cat /etc/timezone 2>/dev/null || timedatectl show -p Timezone --value 2>/dev/null || true)" != Europe/Amsterdam ]; then
-    if confirm "Tijdzone op Europe/Amsterdam zetten? (alleen voor de logboeken; Oche rekent zelf in Nederlandse tijd)" y; then
+    if confirm "Tijdzone op Europe/Amsterdam zetten? (alleen voor de logboeken; Dartpijl rekent zelf in Nederlandse tijd)" y; then
       if [ "$HAS_SYSTEMD" = 1 ]; then timedatectl set-timezone Europe/Amsterdam; else ln -sf /usr/share/zoneinfo/Europe/Amsterdam /etc/localtime; echo Europe/Amsterdam >/etc/timezone; fi
       ok "Tijdzone Europe/Amsterdam"
     fi
@@ -519,13 +519,13 @@ do_install() {
 summary() {
   cat <<EOF
 
-${GRN}${B}Oche $(installed_version) is geïnstalleerd.${R}
+${GRN}${B}Dartpijl $(installed_version) is geïnstalleerd.${R}
 
   Deelnemers:      $PUBLIC_URL  → proxy naar http://$(current_bind)
   Beheer:          ${TS_URL:-https://<naam>.<tailnet>.ts.net}/admin  (tailscale serve → 127.0.0.1:$ADMIN_PORT)
   Configuratie:    $CONFIG
   Data:            $DATA   (back-ups elk uur in $BACKUPS, hersteltest elke nacht)
-  Logboek:         journalctl -u oche.service -f
+  Logboek:         journalctl -u dartpijl.service -f
   Bijwerken:       draai dit script opnieuw
   Handleiding:     $DOC/INSTALL.md
 EOF
@@ -549,7 +549,7 @@ do_update() {
   local cur="$1"
   step "Bijwerken"
   base_packages
-  say "Geïnstalleerd: Oche $cur"
+  say "Geïnstalleerd: Dartpijl $cur"
   if [ -n "$ARCHIVE" ]; then TAG="(lokaal)"; else
     fetch_releases
     local latest; latest="$(printf '%s' "$RELEASES_JSON" | jq -r '.[0].tag')"
@@ -580,7 +580,7 @@ do_update() {
   snapshot="$(as_svc "$BIN" --config "$CONFIG" backup 2>>"$LOG")" || die "Back-up mislukt; er is niets veranderd (zie $LOG)"
   ok "Back-up: $snapshot"
   say "Hersteltest met de nieuwe versie (je echte gegevens blijven onaangeroerd)…"
-  as_svc "$PKG/oche" --config "$CONFIG" restore-test --file "$snapshot" >>"$LOG" 2>&1 \
+  as_svc "$PKG/dartpijl" --config "$CONFIG" restore-test --file "$snapshot" >>"$LOG" 2>&1 \
     || die "Hersteltest mislukt met $NEW_VERSION; er is niets veranderd. Zie $LOG."
   ok "Hersteltest geslaagd"
 
@@ -588,40 +588,40 @@ do_update() {
   install_files
   new_settings
   if [ "$HAS_SYSTEMD" = 0 ]; then ok "Bijgewerkt naar $NEW_VERSION (start de service zelf)"; return; fi
-  systemctl restart oche.service
+  systemctl restart dartpijl.service
   if health "$(current_bind)"; then
-    ok "Oche $NEW_VERSION draait. De vorige versie staat als $BIN.vorige."
+    ok "Dartpijl $NEW_VERSION draait. De vorige versie staat als $BIN.vorige."
     return 0
   fi
-  warn "Oche $NEW_VERSION start niet. Terugzetten…"
-  journalctl -u oche.service -n 30 --no-pager || true
-  systemctl stop oche.service || true
+  warn "Dartpijl $NEW_VERSION start niet. Terugzetten…"
+  journalctl -u dartpijl.service -n 30 --no-pager || true
+  systemctl stop dartpijl.service || true
   local aside; aside="$DB.mislukt-$(date +%Y%m%d-%H%M%S)"
   mv "$DB" "$aside"; rm -f "$DB-wal" "$DB-shm"
   install -o "$SVC_USER" -g "$SVC_USER" -m 0640 "$snapshot" "$DB"
   warn "Database teruggezet van $snapshot (de bijgewerkte staat bewaard als $aside)"
   install -m 0755 "$BIN.vorige" "$BIN"
-  systemctl start oche.service
-  if health "$(current_bind)"; then die "Teruggezet naar $cur; Oche draait weer. Meld het probleem met de uitvoer hierboven."; fi
-  die "Terugzetten lukte niet. Zie journalctl -u oche.service en INSTALL.md §7."
+  systemctl start dartpijl.service
+  if health "$(current_bind)"; then die "Teruggezet naar $cur; Dartpijl draait weer. Meld het probleem met de uitvoer hierboven."; fi
+  die "Terugzetten lukte niet. Zie journalctl -u dartpijl.service en INSTALL.md §7."
 }
 
 new_settings() {
   local k missing=()
   while IFS= read -r k; do
     grep -qE "^#? ?$k = " "$CONFIG" || missing+=("$k")
-  done < <(sed -nE 's/^#? ?([a-z_]+) = .*/\1/p' "$DOC/oche.example.toml" | sort -u)
-  [ ${#missing[@]} -gt 0 ] && say "Nieuwe instellingen in deze versie (optioneel): ${missing[*]} — zie $DOC/oche.example.toml"
+  done < <(sed -nE 's/^#? ?([a-z_]+) = .*/\1/p' "$DOC/dartpijl.example.toml" | sort -u)
+  [ ${#missing[@]} -gt 0 ] && say "Nieuwe instellingen in deze versie (optioneel): ${missing[*]} — zie $DOC/dartpijl.example.toml"
   return 0
 }
 
 # ---------- uninstall ----------
 
 do_uninstall() {
-  step "Oche verwijderen"
+  step "Dartpijl verwijderen"
   cat <<EOF
 Dit verwijdert:
-  - de service en timer (oche*.service, oche*.timer)
+  - de service en timer (dartpijl*.service, dartpijl*.timer)
   - $BIN, $LIB, $DOC
 EOF
   if [ "$PURGE" = 1 ]; then
@@ -637,18 +637,18 @@ EOF
   fi
   say "${B}Dit kan niet ongedaan worden gemaakt.${R}"
   [ "$ASSUME_YES" = 1 ] && die "Verwijderen vraagt altijd om bevestiging; --yes werkt hier niet."
-  confirm "Weet je zeker dat je Oche wilt verwijderen?" n || die "Gestopt; er is niets verwijderd."
+  confirm "Weet je zeker dat je Dartpijl wilt verwijderen?" n || die "Gestopt; er is niets verwijderd."
   local word=verwijderen; [ "$PURGE" = 1 ] && word="ALLES VERWIJDEREN"
   ask "Typ '$word' om te bevestigen" ""
   [ "$REPLY" = "$word" ] || die "Niet bevestigd; er is niets verwijderd."
 
   if [ "$HAS_SYSTEMD" = 1 ]; then
     local u
-    for u in $(systemctl list-unit-files 'oche*' --no-legend 2>/dev/null | awk '{print $1}'); do
+    for u in $(systemctl list-unit-files 'dartpijl*' --no-legend 2>/dev/null | awk '{print $1}'); do
       systemctl disable --now "$u" >>"$LOG" 2>&1 || true
     done
   fi
-  rm -f "$UNITS"/oche*.service "$UNITS"/oche*.timer
+  rm -f "$UNITS"/dartpijl*.service "$UNITS"/dartpijl*.timer
   [ "$HAS_SYSTEMD" = 1 ] && systemctl daemon-reload
   rm -f "$BIN" "$BIN.vorige"; rm -rf "$LIB" "$DOC"
   ok "Programma en services verwijderd"
@@ -667,7 +667,7 @@ main() {
   ORIG_ARGS="$*"
   parse_args "$@"
   [ "$ASSUME_YES" = 1 ] || open_tty
-  printf '%sOche installer%s %s(script %s, github.com/%s)%s\n' "$B" "$R" "$DIM" "$SCRIPT_VERSION" "$REPO" "$R"
+  printf '%sDartpijl installer%s %s(script %s, github.com/%s)%s\n' "$B" "$R" "$DIM" "$SCRIPT_VERSION" "$REPO" "$R"
   preflight
   case "$MODE" in
     list) apt_install ca-certificates curl jq; list_releases; exit 0 ;;
@@ -675,10 +675,10 @@ main() {
   esac
   local cur; cur="$(installed_version)"
   if [ -n "$cur" ]; then
-    [ -f "$CONFIG" ] || die "$BIN bestaat maar $CONFIG niet; los dat eerst op of verwijder Oche (--uninstall)."
+    [ -f "$CONFIG" ] || die "$BIN bestaat maar $CONFIG niet; los dat eerst op of verwijder Dartpijl (--uninstall)."
     do_update "$cur"
   else
-    [ "$MODE" = update ] && die "Oche is nog niet geïnstalleerd; draai het script zonder --update."
+    [ "$MODE" = update ] && die "Dartpijl is nog niet geïnstalleerd; draai het script zonder --update."
     do_install
   fi
 }

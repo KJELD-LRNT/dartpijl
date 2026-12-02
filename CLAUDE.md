@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Oche is a self-hosted PDC World Darts Championship pool (WK Darts Poule
+Dartpijl is a self-hosted PDC World Darts Championship pool (WK Darts Poule
 2026/27). One Rust binary, one SQLite file, server-rendered HTML. The full
 plan (in Dutch) is in `docs/opzet.md`.
 
@@ -15,7 +15,7 @@ plan (in Dutch) is in `docs/opzet.md`.
 
 ## Stack
 
-- axum 0.8 + Askama 0.16 templates (`templates/`) + plain CSS (`static/oche.css`),
+- axum 0.8 + Askama 0.16 templates (`templates/`) + plain CSS (`static/dartpijl.css`),
   no JS build. htmx may be vendored into `static/` when needed.
 - sqlx 0.9 (SQLite) with compile-time checked `query!` macros. Migrations in
   `migrations/`, embedded and run at startup.
@@ -48,10 +48,10 @@ plan (in Dutch) is in `docs/opzet.md`.
 - Visibility: other people's teams, bonus answers and `/spelers` only after the
   deadline; their predictions only once a match is locked. Enforce this in the
   handler, not the template.
-- `src/simulate.rs`: `oche simulate`, the dress rehearsal on an empty database,
+- `src/simulate.rs`: `dartpijl simulate`, the dress rehearsal on an empty database,
   with an independent SQL cross-check of the points. Run it after changing
   scoring rules.
-- `src/backup.rs`: hourly `VACUUM INTO` snapshots (`oche backup` for a manual one).
+- `src/backup.rs`: hourly `VACUUM INTO` snapshots (`dartpijl backup` for a manual one).
 - `src/routes/`: one module per screen; `routes/admin/` for the admin area.
 - Times shown in and entered through the UI are Dutch local time
   (`time_util::format_dutch*`, `parse_dutch_local`); the draw CSV uses GMT.
@@ -70,14 +70,14 @@ plan (in Dutch) is in `docs/opzet.md`.
 ## Deploy and releases
 
 - `install.sh` (Dutch prompts, like kwartje's installer) installs/updates on
-  Debian 12/13: `/usr/local/bin/oche`, `/etc/oche/oche.toml`, `/var/lib/oche`.
+  Debian 12/13: `/usr/local/bin/dartpijl`, `/etc/dartpijl/dartpijl.toml`, `/var/lib/dartpijl`.
   `deploy/INSTALL.md` is the full guide. Keep the installer workflow green when
-  touching `install.sh`, `deploy/**` or `oche.example.toml`.
+  touching `install.sh`, `deploy/**` or `dartpijl.example.toml`.
 - Public traffic on `bind` (behind the proxy), admin on `admin_bind`
   (loopback, behind `tailscale serve`); see `net::AdminListener`.
-- Logs go to stderr; stdout is for output scripts capture (`oche backup`
+- Logs go to stderr; stdout is for output scripts capture (`dartpijl backup`
   prints the snapshot path).
-- `oche restore-test` never opens the live database; the installer runs it
+- `dartpijl restore-test` never opens the live database; the installer runs it
   with the *new* binary before switching versions.
 - Release = tag `vX.Y.Z` matching `Cargo.toml`; see the table in README.
 
@@ -95,11 +95,11 @@ and commit the updated `.sqlx/` files.
 ## Commands
 
 ```sh
-cargo run -- --config oche.toml serve       # local server
-cargo run -- --config oche.toml invite --admin   # print an admin invite link
+cargo run -- --config dartpijl.toml serve       # local server
+cargo run -- --config dartpijl.toml invite --admin   # print an admin invite link
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-For local development create `oche.toml` (git-ignored) with
+For local development create `dartpijl.toml` (git-ignored) with
 `cookie_secure = false` and `admin_subnets = ["127.0.0.0/8"]`.

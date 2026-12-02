@@ -2,13 +2,13 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use anyhow::{Context, bail};
-use oche::config::Config;
-use oche::invites::{self, NewInvite};
-use oche::{AppState, db};
+use dartpijl::config::Config;
+use dartpijl::invites::{self, NewInvite};
+use dartpijl::{AppState, db};
 use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "\
-Usage: oche [--config <path>] [--db <path>] <command>
+Usage: dartpijl [--config <path>] [--db <path>] <command>
 
 Commands:
   serve                      Run the web server (default)
@@ -34,7 +34,7 @@ Global options:
   -V, --version              Print the version
   -h, --help                 Print this help
 
-The config path defaults to $OCHE_CONFIG, then ./oche.toml. Without a config
+The config path defaults to $DARTPIJL_CONFIG, then ./dartpijl.toml. Without a config
 file the built-in defaults are used.";
 
 enum Command {
@@ -84,7 +84,7 @@ fn parse_args() -> anyhow::Result<Args> {
                 std::process::exit(0);
             }
             "-V" | "--version" => {
-                println!("oche {}", env!("CARGO_PKG_VERSION"));
+                println!("dartpijl {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
             "--file" => file = Some(PathBuf::from(value(&mut args, "--file")?)),
@@ -127,11 +127,11 @@ fn parse_args() -> anyhow::Result<Args> {
 }
 
 fn load_config(path: Option<PathBuf>) -> anyhow::Result<Config> {
-    let path = path.or_else(|| std::env::var_os("OCHE_CONFIG").map(PathBuf::from));
+    let path = path.or_else(|| std::env::var_os("DARTPIJL_CONFIG").map(PathBuf::from));
     match path {
         Some(path) => Config::load(&path),
         None => {
-            let default = PathBuf::from("oche.toml");
+            let default = PathBuf::from("dartpijl.toml");
             if default.exists() {
                 Config::load(&default)
             } else {
@@ -144,12 +144,12 @@ fn load_config(path: Option<PathBuf>) -> anyhow::Result<Config> {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Logs go to stderr (journald reads both); stdout is for command output
-    // that scripts capture, like the path printed by `oche backup`.
+    // that scripts capture, like the path printed by `dartpijl backup`.
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(
             EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("oche=info,tower_http=info")),
+                .unwrap_or_else(|_| EnvFilter::new("dartpijl=info,tower_http=info")),
         )
         .init();
 
@@ -162,11 +162,11 @@ async fn main() -> anyhow::Result<()> {
     if let Command::RestoreTest { file } = args.command {
         let snapshot = match file {
             Some(file) => file,
-            None => oche::backup::latest(&config.backup_dir())
+            None => dartpijl::backup::latest(&config.backup_dir())
                 .await?
                 .with_context(|| format!("no snapshots in {}", config.backup_dir().display()))?,
         };
-        let report = oche::backup::restore_test(&snapshot)
+        let report = dartpijl::backup::restore_test(&snapshot)
             .await
             .with_context(|| format!("restore test of {} failed", snapshot.display()))?;
         println!(
@@ -198,12 +198,12 @@ async fn main() -> anyhow::Result<()> {
             if !(2..=500).contains(&participants) {
                 bail!("--participants must be between 2 and 500");
             }
-            let options = oche::simulate::Options {
+            let options = dartpijl::simulate::Options {
                 participants,
                 seed,
                 public_url: config.public_url.clone(),
             };
-            let summary = oche::simulate::run(&pool, &options).await?;
+            let summary = dartpijl::simulate::run(&pool, &options).await?;
             std::fs::write(&report, &summary.report)
                 .with_context(|| format!("cannot write {}", report.display()))?;
             println!(
@@ -224,7 +224,8 @@ async fn main() -> anyhow::Result<()> {
             println!("Cross-check: engine and independent SQL agree.");
         }
         Command::Backup => {
-            let path = oche::backup::run(&pool, &config.backup_dir(), config.backup_keep).await?;
+            let path =
+                dartpijl::backup::run(&pool, &config.backup_dir(), config.backup_keep).await?;
             println!("{}", path.display());
         }
         Command::Invite(invite) => {
@@ -239,13 +240,13 @@ async fn main() -> anyhow::Result<()> {
             let bind = config.bind;
             let admin_bind = config.admin_bind;
             let state = AppState::new(pool, config);
-            oche::tasks::spawn(state.clone());
-            let app = oche::router(state);
+            dartpijl::tasks::spawn(state.clone());
+            let app = dartpijl::router(state);
 
             let listener = tokio::net::TcpListener::bind(bind)
                 .await
                 .with_context(|| format!("cannot bind {bind}"))?;
-            tracing::info!(%bind, "Oche is listening");
+            tracing::info!(%bind, "Dartpijl is listening");
             let public = axum::serve(
                 listener,
                 app.clone()
@@ -260,7 +261,7 @@ async fn main() -> anyhow::Result<()> {
                         .await
                         .with_context(|| format!("cannot bind admin listener {admin_bind}"))?;
                     tracing::info!(%admin_bind, "admin listener (for tailscale serve)");
-                    let admin_app = app.layer(axum::Extension(oche::net::AdminListener));
+                    let admin_app = app.layer(axum::Extension(dartpijl::net::AdminListener));
                     let admin = axum::serve(
                         listener,
                         admin_app.into_make_service_with_connect_info::<SocketAddr>(),

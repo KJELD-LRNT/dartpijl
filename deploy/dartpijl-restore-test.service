@@ -1,0 +1,17 @@
+[Unit]
+Description=Dartpijl restore test (newest snapshot into a scratch copy)
+Documentation=file:///usr/local/share/doc/dartpijl/INSTALL.md
+
+[Service]
+Type=oneshot
+User=dartpijl
+Group=dartpijl
+ExecStart=/usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml restore-test
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/etc/dartpijl /var/lib/dartpijl
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX

@@ -1,6 +1,6 @@
 //! CSRF protection via the double-submit cookie pattern.
 //!
-//! A middleware makes sure every visitor has a random `oche_csrf` cookie and
+//! A middleware makes sure every visitor has a random `dartpijl_csrf` cookie and
 //! exposes it as the [`CsrfToken`] extension. Every form renders it as a
 //! hidden `csrf` field and every POST handler calls [`CsrfToken::verify`].
 
@@ -14,7 +14,7 @@ use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use crate::auth::random_token;
 use crate::error::AppError;
 
-pub const CSRF_COOKIE: &str = "oche_csrf";
+pub const CSRF_COOKIE: &str = "dartpijl_csrf";
 
 #[derive(Debug, Clone)]
 pub struct CsrfToken(pub String);

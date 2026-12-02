@@ -1,6 +1,42 @@
 {% extends "base.html" %}
 {% block title %}Klassement{% endblock %}
 {% block content %}
+{% if let Some(news) = session %}
+{% for u in news.upsets %}
+<section class="card upset" role="status">
+  <p><strong>Stunt!</strong> {{ u.winner }} wint {{ u.score }} van reekshoofd {{ u.loser_seed }} {{ u.loser }} ({{ u.round }}).</p>
+  <p class="muted small">Punten voor: {{ u.scorers }}</p>
+</section>
+{% endfor %}
+{% if !news.day_winners.is_empty() %}
+<section class="card day-winner">
+  <p><strong>Dagwinnaar {{ news.label }}:</strong> {{ news.day_winners }} met {{ news.day_points }} punten.</p>
+</section>
+{% endif %}
+{% endif %}
+
+{% if finished_matches > 0 && !standings.is_empty() %}
+<section class="card">
+  <h2>Klassement</h2>
+  <p class="muted small">Na {{ finished_matches }} van 127 partijen. Pijltjes: verschil met vóór de laatste sessie. <a href="/spelers">Meest gekozen spelers</a> · <a href="/schema">Schema</a></p>
+  <div class="table-wrap"><table class="standings">
+    <thead><tr><th>#</th><th>Naam</th><th class="num detail">Team</th><th class="num detail">Voorsp.</th><th class="num detail">Bonus</th><th class="num">Totaal</th></tr></thead>
+    <tbody>
+    {% for r in standings %}
+      <tr{% if r.me %} class="me"{% endif %}>
+        <td class="rank">{{ r.rank }}{% if r.movement > 0 %} <span class="move-up" title="gestegen sinds de vorige sessie">▲{{ r.movement }}</span>{% else if r.movement < 0 %} <span class="move-down" title="gedaald sinds de vorige sessie">▼{{ -r.movement }}</span>{% endif %}</td>
+        <td><a href="/deelnemer/{{ r.user_id }}">{{ r.name }}</a></td>
+        <td class="num detail">{{ r.team }}</td>
+        <td class="num detail">{{ r.predictions }}</td>
+        <td class="num detail">{{ r.bonus }}</td>
+        <td class="num total">{{ r.total }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
 <section class="card">
   <h1>Welkom, {{ name }}!</h1>
   {% if let Some(s) = status %}
@@ -31,40 +67,4 @@
   <p class="muted">Het klassement verschijnt hier zodra de eerste uitslag binnen is.</p>
   {% endif %}
 </section>
-
-{% if let Some(news) = session %}
-{% for u in news.upsets %}
-<section class="card upset" role="status">
-  <p><strong>Stunt!</strong> {{ u.winner }} wint {{ u.score }} van reekshoofd {{ u.loser_seed }} {{ u.loser }} ({{ u.round }}).</p>
-  <p class="muted small">Punten voor: {{ u.scorers }}</p>
-</section>
-{% endfor %}
-{% if !news.day_winners.is_empty() %}
-<section class="card day-winner">
-  <p><strong>Dagwinnaar {{ news.label }}:</strong> {{ news.day_winners }} met {{ news.day_points }} punten.</p>
-</section>
-{% endif %}
-{% endif %}
-
-{% if finished_matches > 0 && !standings.is_empty() %}
-<section class="card">
-  <h2>Klassement</h2>
-  <p class="muted small">Na {{ finished_matches }} van 127 partijen. Pijltjes: verschil met vóór de laatste sessie. <a href="/spelers">Meest gekozen spelers</a> · <a href="/schema">Schema</a></p>
-  <div class="table-wrap"><table class="standings">
-    <thead><tr><th>#</th><th>Naam</th><th class="num detail">Team</th><th class="num detail">Voorsp.</th><th class="num detail">Bonus</th><th class="num">Totaal</th></tr></thead>
-    <tbody>
-    {% for r in standings %}
-      <tr{% if r.me %} class="me"{% endif %}>
-        <td>{{ r.rank }}{% if r.movement > 0 %} <span class="move-up" title="gestegen sinds de vorige sessie">▲{{ r.movement }}</span>{% else if r.movement < 0 %} <span class="move-down" title="gedaald sinds de vorige sessie">▼{{ -r.movement }}</span>{% endif %}</td>
-        <td><a href="/deelnemer/{{ r.user_id }}">{{ r.name }}</a></td>
-        <td class="num detail">{{ r.team }}</td>
-        <td class="num detail">{{ r.predictions }}</td>
-        <td class="num detail">{{ r.bonus }}</td>
-        <td class="num"><strong>{{ r.total }}</strong></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-</section>
-{% endif %}
 {% endblock %}

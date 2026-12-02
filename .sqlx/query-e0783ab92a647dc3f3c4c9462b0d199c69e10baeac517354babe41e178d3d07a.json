@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO users (name, email, password_hash, is_admin, created_at)\n           VALUES ('Simulatie', 'simulatie@oche.invalid', '!', TRUE, ?) RETURNING id AS \"id!\"",
+  "query": "INSERT INTO users (name, email, password_hash, is_admin, created_at)\n           VALUES ('Simulatie', 'simulatie@dartpijl.invalid', '!', TRUE, ?) RETURNING id AS \"id!\"",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "ca0804c190cbdc2202d2ff1d639aa1e3b07390f4894e64435a9c9008249e4fa4"
+  "hash": "e0783ab92a647dc3f3c4c9462b0d199c69e10baeac517354babe41e178d3d07a"
 }

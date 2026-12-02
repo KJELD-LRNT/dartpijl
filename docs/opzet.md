@@ -4,7 +4,7 @@ Dec 1, 2026 · @Kjeld
 
 ## Doel en uitgangspunten
 
-Een eigen WK-dartspoule (werktitel **Oche**) voor vrienden en collega's, live voor de eerste pijl op 11 december 2026. Hij moet klein, snel en zonder onderhoud draaien in het homelab.
+Een eigen WK-dartspoule (naam **Dartpijl**, eerder werktitel Oche) voor vrienden en collega's, live voor de eerste pijl op 11 december 2026. Hij moet klein, snel en zonder onderhoud draaien in het homelab.
 
 - **Taal en stack:** Rust, één binary, volledig Nederlandstalig. Dezelfde opbouw als de boekhoudapp.
 - **Hosting:** unprivileged Debian LXC op Proxmox, back-up via PBS.
@@ -99,7 +99,7 @@ Deelnemers komen via de reverse proxy binnen, jij beheert via Tailscale. Back-up
 - **Web:** Axum + Askama-templates + htmx, Pico.css of een eigen minimaal stylesheet, geen JS-build.
 - **Data:** sqlx met compile-time-gecontroleerde queries en migraties in de repo.
 - **Achtergrondtaak:** een `tokio::interval` die elke minuut de sessies op slot zet en het klassement ververst.
-- **Config:** `oche.toml` (database-pad, bind-adres, vertrouwde proxy-IP's, admin-subnet 100.64.0.0/10).
+- **Config:** `dartpijl.toml` (database-pad, bind-adres, vertrouwde proxy-IP's, admin-subnet 100.64.0.0/10).
 
 ## Datamodel
 
@@ -169,8 +169,8 @@ De app draait als één musl-binary onder systemd in een kleine unprivileged LXC
 **LXC**
 
 - Debian 12, unprivileged, 1 vCPU, 512 MB RAM, 4 GB disk, eigen VLAN/bridge zoals je andere services.
-- Gebruiker `oche` zonder shell, binary in `/opt/oche`, data in `/var/lib/oche/oche.db`, config in `/etc/oche/oche.toml`.
-- systemd-unit met `ProtectSystem=strict`, `NoNewPrivileges=yes`, `ReadWritePaths=/var/lib/oche`, luistert alleen op `127.0.0.1:8080` of het LXC-IP.
+- Gebruiker `dartpijl` zonder shell, binary in `/opt/dartpijl`, data in `/var/lib/dartpijl/dartpijl.db`, config in `/etc/dartpijl/dartpijl.toml`.
+- systemd-unit met `ProtectSystem=strict`, `NoNewPrivileges=yes`, `ReadWritePaths=/var/lib/dartpijl`, luistert alleen op `127.0.0.1:8080` of het LXC-IP.
 - Bouwen op je dev-machine met `cargo build --release --target x86_64-unknown-linux-musl`, uitrollen met `scp` + `systemctl restart`, of later een klein `deploy.sh`.
 
 **Ontsluiting**
@@ -187,7 +187,7 @@ De app draait als één musl-binary onder systemd in een kleine unprivileged LXC
 **Back-up**
 
 - PBS-snapshot van de LXC, dagelijks.
-- Daarnaast elk uur `VACUUM INTO` naar `/var/lib/oche/backup/` (laatste 48 bewaard), zodat een herstel naar een willekeurig uur kan zonder de hele LXC terug te zetten.
+- Daarnaast elk uur `VACUUM INTO` naar `/var/lib/dartpijl/backup/` (laatste 48 bewaard), zodat een herstel naar een willekeurig uur kan zonder de hele LXC terug te zetten.
 - CSV-export als laatste vangnet en voor de eindstand.
 
 ## Bouwplan (met Claude Code)

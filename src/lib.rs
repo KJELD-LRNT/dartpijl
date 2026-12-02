@@ -1,4 +1,4 @@
-//! Oche: a self-hosted PDC World Championship darts pool.
+//! Dartpijl: a self-hosted PDC World Championship darts pool.
 //!
 //! Code, identifiers and comments are English; everything a participant sees
 //! is Dutch.
