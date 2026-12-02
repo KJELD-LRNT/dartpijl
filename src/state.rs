@@ -3,6 +3,7 @@ use std::sync::Arc;
 use sqlx::SqlitePool;
 
 use crate::config::Config;
+use crate::guard::LoginGuard;
 use crate::sync::HttpSource;
 
 #[derive(Clone)]
@@ -13,6 +14,8 @@ pub struct AppState {
     pub sync: Option<Arc<HttpSource>>,
     /// One sync at a time (background task or the admin's button).
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Failed-login counters (account and IP lockouts).
+    pub login_guard: Arc<LoginGuard>,
 }
 
 impl AppState {
@@ -31,6 +34,7 @@ impl AppState {
             config: Arc::new(config),
             sync,
             sync_lock: Arc::new(tokio::sync::Mutex::new(())),
+            login_guard: Arc::new(LoginGuard::default()),
         }
     }
 }

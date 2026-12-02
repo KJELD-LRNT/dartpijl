@@ -56,6 +56,9 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/simulate.rs`: `dartpijl simulate`, the dress rehearsal on an empty database,
   with an independent SQL cross-check of the points. Run it after changing
   scoring rules.
+- `src/guard.rs`: in-app fail2ban (account lock after 5 failed logins, IP block
+  after 20, per 15 min, in memory); attempts go into `login_log`. Inline
+  scripts are blocked by the CSP: behaviour goes in `static/dartpijl.js`.
 - `src/backup.rs`: hourly `VACUUM INTO` snapshots (`dartpijl backup` for a manual one).
 - `src/routes/`: one module per screen; `routes/admin/` for the admin area.
 - Times shown in and entered through the UI are Dutch local time

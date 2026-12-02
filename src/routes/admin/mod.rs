@@ -2,6 +2,7 @@
 
 pub mod bonus;
 pub mod export;
+pub mod logins;
 pub mod players;
 pub mod results;
 pub mod scoring;

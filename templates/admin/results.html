@@ -39,7 +39,7 @@
     {% endif %}
     <div class="buttons">
       <button type="submit" name="action" value="save">Opslaan</button>
-      {% if c.finished %}<button type="submit" name="action" value="clear" class="secondary" onclick="return confirm('Uitslag wissen?')">Uitslag wissen</button>{% endif %}
+      {% if c.finished %}<button type="submit" name="action" value="clear" class="secondary" data-confirm="Uitslag wissen?">Uitslag wissen</button>{% endif %}
     </div>
   </fieldset>
 </form>
