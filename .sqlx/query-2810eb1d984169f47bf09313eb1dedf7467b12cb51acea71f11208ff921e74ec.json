@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", code, question, kind, rule, points, points_near, margin, closes_at\n           FROM bonus_questions\n           WHERE tournament_id = ? AND round IS NULL\n           ORDER BY sort_order, id",
+  "query": "SELECT id AS \"id!\", code, question, kind, rule, points, points_near, margin, closes_at, round\n           FROM bonus_questions\n           WHERE tournament_id = ?\n           ORDER BY round IS NOT NULL, round, sort_order, id",
   "describe": {
     "columns": [
       {
@@ -101,6 +101,17 @@
             "name": "closes_at"
           }
         }
+      },
+      {
+        "name": "round",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "round"
+          }
+        }
       }
     ],
     "parameters": {
@@ -115,8 +126,9 @@
       false,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "9cea11e7861046c889bc01dbd29ffc3f94216e8e88d924507bd49e25de9ba9a3"
+  "hash": "2810eb1d984169f47bf09313eb1dedf7467b12cb51acea71f11208ff921e74ec"
 }

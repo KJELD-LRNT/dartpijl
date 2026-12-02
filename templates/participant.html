@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/">← Klassement</a></p>
+  <h1>{{ name }}{% if is_me %} <span class="muted small">(jij)</span>{% endif %}</h1>
+  {% if !visible %}
+  <p>Teams en antwoorden van anderen zie je na de deadline ({{ deadline }}).</p>
+  {% else %}
+  <p>{% if let Some(r) = rank %}Plaats <strong>{{ r }}</strong> · {% endif %}<strong>{{ total }}</strong> punten
+    <span class="muted">(team {{ team_total }} · voorspellingen {{ predictions_total }} · bonus {{ bonus_total }})</span></p>
+  {% endif %}
+</section>
+
+{% if visible %}
+<section class="card">
+  <h2>Team</h2>
+  {% if team.is_empty() %}<p class="muted">Geen team ingediend.</p>{% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Speler</th><th>Cat.</th><th>Gewonnen</th><th class="num">Punten</th></tr></thead>
+    <tbody>
+    {% for r in team %}
+      <tr{% if r.out %} class="muted"{% endif %}>
+        <td>{{ r.name }}{% if r.captain %} <strong title="Aanvoerder">(C)</strong>{% endif %}{% if r.shared %} <span class="badge" title="Ook in jouw team">ook jij</span>{% endif %}
+          <br><span class="small">{{ r.status }}</span></td>
+        <td>{{ r.category }}</td>
+        <td class="small wrap">{{ r.rounds }}</td>
+        <td class="num">{{ r.points }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  {% if !is_me && (!only_theirs.is_empty() || !only_mine.is_empty()) %}
+  <h3>Vergeleken met jouw team</h3>
+  <p class="muted">{{ shared_count }} spelers gedeeld.</p>
+  <div class="compare">
+    <div><strong>Alleen bij {{ name }}</strong><ul>{% for p in only_theirs %}<li>{{ p }}</li>{% endfor %}</ul></div>
+    <div><strong>Alleen bij jou</strong><ul>{% for p in only_mine %}<li>{{ p }}</li>{% endfor %}</ul></div>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Voorspellingen</h2>
+  {% if predictions.is_empty() %}<p class="muted">{% if is_me %}Nog geen voorspellingen.{% else %}Voorspellingen worden zichtbaar zodra een partij begint.{% endif %}</p>{% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Partij</th><th>Voorspelling</th><th>Uitslag</th><th class="num">Punten</th></tr></thead>
+    <tbody>
+    {% for p in predictions %}
+      <tr><td class="wrap">{{ p.label }}<br><span class="muted small">{{ p.start }}</span></td><td class="wrap">{{ p.prediction }}</td><td>{{ p.result }}</td><td class="num">{{ p.points }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Bonusvragen</h2>
+  {% if bonus.is_empty() %}<p class="muted">Nog geen gesloten bonusvragen.</p>{% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Vraag</th><th>Antwoord</th><th>Juist</th><th class="num">Punten</th></tr></thead>
+    <tbody>
+    {% for b in bonus %}
+      <tr><td class="wrap">{{ b.question }}</td><td class="wrap">{{ b.answer }}</td><td class="wrap">{{ b.correct }}</td><td class="num">{{ b.points }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

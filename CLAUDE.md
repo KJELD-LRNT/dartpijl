@@ -38,9 +38,16 @@ plan (in Dutch) is in `docs/opzet.md`.
   bonus, ranking/tiebreak, answers derived from results). Every rule has a test.
 - `src/standings.rs`: loads the engine input from the database and rewrites
   `standings_cache`; call `standings::refresh` after anything that changes points.
+  `previous_rank` and `session_points` describe the latest played session
+  (arrows and day winner).
 - `src/results.rs`: result validation and saving; moves the winner into
   `next_match_id` and refuses changes that would break a played next match.
 - `src/predictions.rs`: sessions, locking at `start_at`, joker limits.
+- `src/insights.rs`: upsets, most-picked players and the per-participant
+  points breakdown (reuses the scoring functions).
+- Visibility: other people's teams, bonus answers and `/spelers` only after the
+  deadline; their predictions only once a match is locked. Enforce this in the
+  handler, not the template.
 - `src/simulate.rs`: `oche simulate`, the dress rehearsal on an empty database,
   with an independent SQL cross-check of the points. Run it after changing
   scoring rules.

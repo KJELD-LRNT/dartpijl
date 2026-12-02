@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.question_id AS \"id!\", COUNT(*) AS \"n!: i64\" FROM bonus_answers a\n           JOIN bonus_questions q ON q.id = a.question_id\n           WHERE q.tournament_id = ? GROUP BY a.question_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_answers",
+            "name": "question_id"
+          }
+        }
+      },
+      {
+        "name": "n!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d6f13af1adb60b20de79ff740083e04aec9ca7cefdc8e973a8ae9a9e3a2bacc8"
+}

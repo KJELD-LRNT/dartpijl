@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.name FROM team_picks tp\n             JOIN teams t ON t.id = tp.team_id\n             JOIN users u ON u.id = t.user_id\n             WHERE t.tournament_id = ? AND tp.player_id = ?\n             ORDER BY u.name COLLATE NOCASE",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4d2fac7114a5d844bfd9ef207e6ffef967cab9d1737dc4acf9fc3ccc53832c41"
+}

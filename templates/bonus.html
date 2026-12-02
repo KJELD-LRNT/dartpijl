@@ -22,6 +22,7 @@
 <form method="post" action="/bonus">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% for q in questions %}
+  {% if q.group_start %}<h2 class="group">{{ q.group }}</h2>{% endif %}
   <fieldset class="card question">
     <legend>{{ q.question }}</legend>
     <p class="muted">{{ q.points }}{% if q.open %} · sluit {{ q.closes_at }}{% endif %}</p>

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO standings_cache\n                 (tournament_id, user_id, points, rank, previous_rank, updated_at,\n                  team_points, prediction_points, bonus_points, session_points)\n             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "39d4d4efce581f796367a01ea5a9d06c65ef21d3125dbe8571363292eebd602f"
+}

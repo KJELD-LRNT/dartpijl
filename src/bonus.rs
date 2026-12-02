@@ -17,11 +17,15 @@ pub struct Question {
     pub points_near: Option<f64>,
     pub margin: Option<i64>,
     pub closes_at: i64,
+    /// `None` for pre-tournament questions, otherwise the round of a round bonus.
+    pub round: Option<i64>,
 }
 
 impl Question {
-    pub fn is_open_at(&self, ts: i64) -> bool {
-        ts < self.closes_at
+    /// Pre-tournament questions also close with the tournament deadline (or
+    /// a manual lock); round bonus questions only by their own time.
+    pub fn is_open_at(&self, ts: i64, tournament_open: bool) -> bool {
+        ts < self.closes_at && (self.round.is_some() || tournament_open)
     }
 }
 
@@ -32,10 +36,27 @@ pub async fn pre_tournament_questions(
 ) -> Result<Vec<Question>, sqlx::Error> {
     sqlx::query_as!(
         Question,
-        r#"SELECT id AS "id!", code, question, kind, rule, points, points_near, margin, closes_at
+        r#"SELECT id AS "id!", code, question, kind, rule, points, points_near, margin, closes_at, round
            FROM bonus_questions
            WHERE tournament_id = ? AND round IS NULL
            ORDER BY sort_order, id"#,
+        tournament_id
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// All questions: pre-tournament first, then the round bonuses by round.
+pub async fn all_questions(
+    db: &SqlitePool,
+    tournament_id: i64,
+) -> Result<Vec<Question>, sqlx::Error> {
+    sqlx::query_as!(
+        Question,
+        r#"SELECT id AS "id!", code, question, kind, rule, points, points_near, margin, closes_at, round
+           FROM bonus_questions
+           WHERE tournament_id = ?
+           ORDER BY round IS NOT NULL, round, sort_order, id"#,
         tournament_id
     )
     .fetch_all(db)
@@ -197,6 +218,7 @@ mod tests {
             points_near: None,
             margin: None,
             closes_at: 100,
+            round: None,
         }
     }
 
@@ -209,6 +231,20 @@ mod tests {
 
     fn players() -> HashSet<i64> {
         HashSet::from([1, 2, 3])
+    }
+
+    #[test]
+    fn round_questions_ignore_the_tournament_deadline() {
+        let pre = question("player", "champion");
+        assert!(pre.is_open_at(99, true));
+        assert!(!pre.is_open_at(99, false));
+        assert!(!pre.is_open_at(100, true));
+        let round = Question {
+            round: Some(2),
+            ..question("number", "round")
+        };
+        assert!(round.is_open_at(99, false));
+        assert!(!round.is_open_at(100, false));
     }
 
     #[test]

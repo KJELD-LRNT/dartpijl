@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Bonusvragen{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Bonusvragen</h1>
+  <p class="muted">Wereldkampioen, finalisten, 180's, hoogste uitgooi, negendarter en de tiebreaker volgen vanzelf uit de uitslagen. "Grootste verrassing" en de rondebonusvragen vul je hier zelf in. Een antwoord dat je hier invult, gaat altijd voor.</p>
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  {% if !errors.is_empty() %}
+  <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</section>
+
+{% for q in questions %}
+<form method="post" action="/admin/bonus/{{ q.id }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="muted small">{{ q.group }} · {{ q.points }} punten · sluit {{ q.closes_at }} · {{ q.answers }} antwoorden</p>
+  <p><strong>{{ q.question }}</strong></p>
+  <p class="small">
+    {% if let Some(s) = q.stored %}Ingesteld: <strong>{{ s }}</strong>{% else if let Some(d) = q.derived %}Volgt uit de uitslagen: <strong>{{ d }}</strong>{% else %}<span class="muted">Nog geen juist antwoord.</span>{% endif %}
+  </p>
+  <div class="row-inline">
+    {% if q.kind == "player" || q.kind == "two_players" %}
+    <label>Juist antwoord
+      <select name="answer"><option value="">— kies —</option>
+        {% for p in players %}<option value="{{ p.id }}" {% if p.id == q.first %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+      {% if q.kind == "two_players" %}
+      <select name="answer_b"><option value="">— kies —</option>
+        {% for p in players %}<option value="{{ p.id }}" {% if p.id == q.second %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+      {% endif %}
+    </label>
+    {% else if q.kind == "number" %}
+    <label>Juist antwoord <input type="number" name="answer" value="{{ q.first }}" min="0" inputmode="numeric"></label>
+    {% else %}
+    <label>Juist antwoord
+      <select name="answer"><option value="">— kies —</option>
+        <option value="yes" {% if q.first == "yes" %}selected{% endif %}>Ja</option>
+        <option value="no" {% if q.first == "no" %}selected{% endif %}>Nee</option>
+      </select>
+    </label>
+    {% endif %}
+  </div>
+  <div class="buttons">
+    <button type="submit" name="action" value="save">Opslaan</button>
+    {% if q.stored.is_some() %}<button type="submit" name="action" value="clear" class="secondary">Wissen</button>{% endif %}
+    {% if q.deletable %}<button type="submit" formaction="/admin/bonus/{{ q.id }}/verwijderen" class="secondary" onclick="return confirm('Vraag en antwoorden verwijderen?')">Vraag verwijderen</button>{% endif %}
+  </div>
+</form>
+{% endfor %}
+
+<section class="card">
+  <h2>Rondebonusvraag toevoegen</h2>
+  <form method="post" action="/admin/bonus/nieuw">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Vraag <input type="text" name="question" maxlength="200" placeholder="Hoeveel 180's gooien de top-4 reekshoofden samen in ronde 2?" required></label>
+    <div class="grid-2">
+      <label>Ronde
+        <select name="round">{% for (r, name) in rounds %}<option value="{{ r }}">{{ name }}</option>{% endfor %}</select>
+      </label>
+      <label>Type
+        <select name="kind">
+          <option value="number">Getal</option>
+          <option value="player">Speler</option>
+          <option value="yes_no">Ja/nee</option>
+        </select>
+      </label>
+      <label>Telling (bij getal)
+        <select name="rule">
+          <option value="closest">Dichtstbij wint</option>
+          <option value="exact">Precies goed</option>
+        </select>
+      </label>
+      <label>Punten <input type="text" name="points" value="5" inputmode="decimal" required></label>
+    </div>
+    <label>Sluit (Nederlandse tijd) <input type="datetime-local" name="closes_at" required></label>
+    <button type="submit">Toevoegen</button>
+  </form>
+</section>
+{% endblock %}

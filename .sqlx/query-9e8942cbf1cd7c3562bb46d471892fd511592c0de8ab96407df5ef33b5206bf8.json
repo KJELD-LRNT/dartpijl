@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT c.user_id, u.name, c.points, c.team_points, c.prediction_points, c.bonus_points,\n                  c.rank, c.previous_rank\n           FROM standings_cache c JOIN users u ON u.id = c.user_id\n           WHERE c.tournament_id = ?\n           ORDER BY c.rank, u.name COLLATE NOCASE",
+  "query": "SELECT c.user_id, u.name, c.points, c.team_points, c.prediction_points, c.bonus_points,\n                  c.rank, c.previous_rank, c.session_points\n           FROM standings_cache c JOIN users u ON u.id = c.user_id\n           WHERE c.tournament_id = ?\n           ORDER BY c.rank, u.name COLLATE NOCASE",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,17 @@
             "name": "previous_rank"
           }
         }
+      },
+      {
+        "name": "session_points",
+        "ordinal": 8,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "standings_cache",
+            "name": "session_points"
+          }
+        }
       }
     ],
     "parameters": {
@@ -103,8 +114,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "ad69e67434b95e4de82ce142cc901b1ae7348fbeb37f6e28e2901c7ca5c9cf5c"
+  "hash": "9e8942cbf1cd7c3562bb46d471892fd511592c0de8ab96407df5ef33b5206bf8"
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE bonus_questions SET correct_answer = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c0afda92ee4d68bd575adb7a0fa562dd79651a66cb339914eb6b9c11df265308"
+}

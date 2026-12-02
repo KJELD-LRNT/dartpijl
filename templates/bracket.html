@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Schema{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Schema</h1>
+  {% if rounds.is_empty() %}<p>De loting is nog niet bekend.</p>{% endif %}
+</section>
+{% for r in rounds %}
+<details class="card bracket-round" {% if r.open %}open{% endif %}>
+  <summary>{{ r.name }} <span class="muted small">· best of {{ r.best_of }} sets · {{ r.matches.len() }} partijen</span></summary>
+  <ul class="bracket">
+    {% for m in r.matches %}
+    <li>
+      <span class="{% if m.winner == 1 %}won{% else if m.winner == 2 %}lost{% endif %}">{{ m.player1 }}</span>
+      <span class="score">{% if m.winner > 0 %}{{ m.sets1 }}-{{ m.sets2 }}{% else %}{{ m.start }}{% endif %}</span>
+      <span class="{% if m.winner == 2 %}won{% else if m.winner == 1 %}lost{% endif %}">{{ m.player2 }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endfor %}
+{% endblock %}

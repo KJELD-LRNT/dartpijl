@@ -8,7 +8,7 @@ use crate::csrf::CsrfToken;
 use crate::error::AppResult;
 use crate::state::AppState;
 use crate::time_util::format_dutch_short;
-use crate::{bonus, standings, team, tournament};
+use crate::{bonus, insights, standings, team, tournament};
 
 struct Status {
     tournament_name: String,
@@ -21,8 +21,9 @@ struct Status {
 }
 
 struct StandingRow {
+    user_id: i64,
     rank: i64,
-    /// Positive: places gained since the previous change.
+    /// Positive: places gained since the previous session.
     movement: i64,
     name: String,
     team: String,
@@ -41,6 +42,24 @@ struct HomePage<'a> {
     status: Option<Status>,
     standings: Vec<StandingRow>,
     finished_matches: i64,
+    session: Option<SessionNews>,
+}
+
+struct UpsetView {
+    winner: String,
+    loser: String,
+    loser_seed: i64,
+    score: String,
+    round: &'static str,
+    scorers: String,
+}
+
+/// News from the latest played session.
+struct SessionNews {
+    label: String,
+    day_winners: String,
+    day_points: String,
+    upsets: Vec<UpsetView>,
 }
 
 pub async fn index(
@@ -62,6 +81,7 @@ pub async fn index(
                 .await?
                 .into_iter()
                 .map(|r| StandingRow {
+                    user_id: r.user_id,
                     rank: r.rank,
                     movement: r.previous_rank.map_or(0, |p| p - r.rank),
                     me: r.user_id == user.id,
@@ -74,6 +94,46 @@ pub async fn index(
                 .collect();
             (rows, finished)
         }
+    };
+    let session = match &current {
+        None => None,
+        Some(t) => match standings::latest_session(&state.db, t.id).await? {
+            None => None,
+            Some((label, ids)) => {
+                let cached = standings::cached(&state.db, t.id).await?;
+                let best = cached
+                    .iter()
+                    .map(|r| r.session_points)
+                    .fold(0.0_f64, f64::max);
+                let winners: Vec<String> = cached
+                    .iter()
+                    .filter(|r| best > 0.0 && (r.session_points - best).abs() < 0.005)
+                    .map(|r| r.name.clone())
+                    .collect();
+                let upsets = insights::upsets(&state.db, t.id, &ids)
+                    .await?
+                    .into_iter()
+                    .map(|u| UpsetView {
+                        round: crate::draw::round_name(u.round),
+                        scorers: if u.scorers.is_empty() {
+                            "niemand".to_owned()
+                        } else {
+                            u.scorers.join(", ")
+                        },
+                        winner: u.winner,
+                        loser: u.loser,
+                        loser_seed: u.loser_seed,
+                        score: u.score,
+                    })
+                    .collect();
+                Some(SessionNews {
+                    label,
+                    day_winners: winners.join(", "),
+                    day_points: format_number(best),
+                    upsets,
+                })
+            }
+        },
     };
     let status = match current {
         None => None,
@@ -109,5 +169,6 @@ pub async fn index(
         status,
         standings,
         finished_matches,
+        session,
     })
 }

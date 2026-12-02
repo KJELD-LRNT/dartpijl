@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", question FROM bonus_questions\n           WHERE tournament_id = ? AND (closes_at <= ? OR ?)\n           ORDER BY round IS NOT NULL, round, sort_order, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "question",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "question"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "06f5c8631bef6f8d9e1dbf16282eced698f125cc612bbd0b9cc40d58591d02e6"
+}

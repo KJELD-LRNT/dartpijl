@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM bonus_questions WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "67eb6b1d80ecd01c9f708e7ee2d2a6b6e6a5ae97621ac902bbfd18a248581a37"
+}

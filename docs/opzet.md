@@ -226,8 +226,8 @@ Het plan heeft 9 dagen tot de eerste pijl. De invites gaan uiterlijk zondag 6 de
 
 **Fase 4 – Tijdens het toernooi (tot ca. 19 dec)**
 
-- [ ] `/spelers` (meest gekozen), `/deelnemer/{id}`, stuntmelder, dagwinnaar, pijltjes in het klassement
-- [ ] Rondebonusvraag per ronde
+- [x] `/spelers` (meest gekozen), `/deelnemer/{id}`, stuntmelder, dagwinnaar, pijltjes in het klassement
+- [x] Rondebonusvraag per ronde
 
 **Na het toernooi (v2):** badges, mini-poules, en het toernooi generiek maken voor Premier League of World Matchplay.
 

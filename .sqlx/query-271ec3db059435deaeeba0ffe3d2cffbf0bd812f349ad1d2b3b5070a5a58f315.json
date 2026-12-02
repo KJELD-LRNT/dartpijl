@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO audit_log (user_id, action, entity, entity_id, details, created_at)\n         VALUES (?, ?, 'bonus_question', CAST(? AS TEXT), ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "271ec3db059435deaeeba0ffe3d2cffbf0bd812f349ad1d2b3b5070a5a58f315"
+}

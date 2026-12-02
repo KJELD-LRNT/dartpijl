@@ -336,6 +336,23 @@ pub fn standings(input: &Input<'_>) -> Vec<Score> {
     scores
 }
 
+/// Competition ranking ("1, 1, 3") on totals alone, rounded to cents.
+pub fn competition_ranks(totals: &[(i64, f64)]) -> HashMap<i64, i64> {
+    let mut sorted: Vec<(i64, f64)> = totals.iter().map(|(u, t)| (*u, round2(*t))).collect();
+    sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut ranks = HashMap::new();
+    let mut rank = 0;
+    let mut previous: Option<f64> = None;
+    for (position, (user, total)) in (1_i64..).zip(sorted) {
+        if previous != Some(total) {
+            rank = position;
+        }
+        previous = Some(total);
+        ranks.insert(user, rank);
+    }
+    ranks
+}
+
 // ---------------------------------------------------------------------------
 // Derived bonus answers
 // ---------------------------------------------------------------------------
@@ -625,6 +642,14 @@ mod tests {
     }
 
     // --- standings ----------------------------------------------------------
+
+    #[test]
+    fn competition_ranking_shares_places() {
+        let ranks = competition_ranks(&[(1, 10.0), (2, 30.0), (3, 10.0), (4, 5.0), (5, 10.001)]);
+        assert_eq!(ranks[&2], 1);
+        assert_eq!((ranks[&1], ranks[&3], ranks[&5]), (2, 2, 2));
+        assert_eq!(ranks[&4], 5);
+    }
 
     fn entry(user_id: i64, name: &str, picks: Vec<i64>, submitted_at: i64) -> Entry {
         Entry {

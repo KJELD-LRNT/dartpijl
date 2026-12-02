@@ -16,6 +16,7 @@
       <a href="/team">Mijn team</a>
       <a href="/voorspellen">Voorspellen</a>
       <a href="/bonus">Bonusvragen</a>
+      <a href="/schema">Schema</a>
       {% if user.is_admin %}<a href="/admin">Beheer</a>{% endif %}
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">

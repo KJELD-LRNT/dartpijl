@@ -1,0 +1,134 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT m.id AS \"id!\", m.round, m.sets1 AS \"sets1!\", m.sets2 AS \"sets2!\",\n                  m.winner_id AS \"winner_id!\", m.player1_id,\n                  w.name AS winner, w.seed AS winner_seed,\n                  l.name AS loser, l.seed AS loser_seed\n           FROM matches m\n           JOIN players w ON w.id = m.winner_id\n           JOIN players l ON l.id = CASE WHEN m.player1_id = m.winner_id\n                                         THEN m.player2_id ELSE m.player1_id END\n           WHERE m.tournament_id = ? AND m.status = 'finished'\n             AND m.sets1 IS NOT NULL AND m.sets2 IS NOT NULL\n           ORDER BY m.start_at, m.slot",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "round",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "round"
+          }
+        }
+      },
+      {
+        "name": "sets1!",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "sets1"
+          }
+        }
+      },
+      {
+        "name": "sets2!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "sets2"
+          }
+        }
+      },
+      {
+        "name": "winner_id!",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "winner_id"
+          }
+        }
+      },
+      {
+        "name": "player1_id",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "player1_id"
+          }
+        }
+      },
+      {
+        "name": "winner",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "winner_seed",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "seed"
+          }
+        }
+      },
+      {
+        "name": "loser",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "loser_seed",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "seed"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "092dbb9659afda49d73d1cc24d76e8680433c1dd3605ef4da4b4f5db3eccd6ad"
+}

@@ -4,6 +4,7 @@ mod account;
 mod admin;
 mod bonus;
 mod home;
+mod pool;
 mod predict;
 mod team;
 
@@ -85,6 +86,12 @@ pub fn router(state: AppState) -> Router {
             "/scoring",
             get(admin::scoring::form).post(admin::scoring::save),
         )
+        .route("/bonus", get(admin::bonus::list))
+        .route("/bonus/nieuw", post(admin::bonus::create))
+        .route("/bonus/{id}", post(admin::bonus::set_answer))
+        .route("/bonus/{id}/verwijderen", post(admin::bonus::delete))
+        .route("/export", get(admin::export::index))
+        .route("/export/{file}", get(admin::export::download))
         .route("/uitslagen", get(admin::results::list))
         .route("/uitslagen/{id}", post(admin::results::save))
         .route_layer(middleware::from_fn_with_state(
@@ -97,6 +104,9 @@ pub fn router(state: AppState) -> Router {
         .route("/team", get(team::show).post(team::save))
         .route("/bonus", get(bonus::show).post(bonus::save))
         .route("/voorspellen", get(predict::show).post(predict::save))
+        .route("/spelers", get(pool::players))
+        .route("/deelnemer/{id}", get(pool::participant))
+        .route("/schema", get(pool::bracket))
         .route("/healthz", get(healthz))
         .route("/static/oche.css", get(stylesheet))
         .route("/logout", post(account::logout))
@@ -151,10 +161,25 @@ async fn stylesheet() -> Response {
 
 /// `2.0` → `2`, `1.25` → `1,25` (Dutch decimal comma).
 pub(crate) fn format_number(value: f64) -> String {
-    format!("{value}").replace('.', ",")
+    // Round to cents for display; `+ 0.0` turns -0 (e.g. an empty sum) into 0.
+    let rounded = (value * 100.0).round() / 100.0 + 0.0;
+    format!("{rounded}").replace('.', ",")
 }
 
 /// Render an Askama template into an HTML response.
 pub(crate) fn render<T: askama::Template>(template: &T) -> Result<Response, AppError> {
     Ok(axum::response::Html(template.render()?).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_number;
+
+    #[test]
+    fn numbers_in_dutch_notation() {
+        assert_eq!(format_number(-0.0), "0");
+        assert_eq!(format_number(12.5), "12,5");
+        assert_eq!(format_number(0.1 + 0.2), "0,3");
+        assert_eq!(format_number(60.0), "60");
+    }
 }

@@ -22,6 +22,9 @@ struct PlayerChoice {
 }
 
 struct QuestionView {
+    /// "Vooraf" or "Rondebonus · Ronde 2"; a heading is shown at each change.
+    group: String,
+    group_start: bool,
     id: i64,
     question: String,
     kind: String,
@@ -100,7 +103,7 @@ async fn build_page<'a>(
     let Some(t) = tournament::current(&state.db).await? else {
         return Ok(page);
     };
-    let questions = bonus::pre_tournament_questions(&state.db, t.id).await?;
+    let questions = bonus::all_questions(&state.db, t.id).await?;
     let saved = bonus::answers(&state.db, t.id, user.id).await?;
     let players = sqlx::query!(
         r#"SELECT id AS "id!", name, seed FROM players WHERE tournament_id = ? ORDER BY name"#,
@@ -125,7 +128,7 @@ async fn build_page<'a>(
     page.questions = questions
         .iter()
         .map(|q| {
-            let open = t.is_open_at(now) && q.is_open_at(now);
+            let open = q.is_open_at(now, t.is_open_at(now));
             let stored = saved.get(&q.id).cloned().unwrap_or_default();
             let (first, second) = match submitted {
                 Some(form) if open => (
@@ -145,6 +148,11 @@ async fn build_page<'a>(
                 (0, 100_000)
             };
             QuestionView {
+                group: q.round.map_or_else(
+                    || "Vooraf".to_owned(),
+                    |r| format!("Rondebonus · {}", crate::draw::round_name(r)),
+                ),
+                group_start: false,
                 id: q.id,
                 question: q.question.clone(),
                 kind: q.kind.clone(),
@@ -163,6 +171,11 @@ async fn build_page<'a>(
             }
         })
         .collect();
+    let mut previous = String::new();
+    for q in &mut page.questions {
+        q.group_start = q.group != previous;
+        previous.clone_from(&q.group);
+    }
     page.any_open = page.questions.iter().any(|q| q.open);
     page.unavailable = page.questions.is_empty();
     Ok(page)
@@ -186,7 +199,7 @@ pub async fn save(
     let Some(t) = tournament::current(&state.db).await? else {
         return render(&build_page(&state, &user, csrf.value(), None).await?);
     };
-    let questions = bonus::pre_tournament_questions(&state.db, t.id).await?;
+    let questions = bonus::all_questions(&state.db, t.id).await?;
     let valid_players: HashSet<i64> = sqlx::query_scalar!(
         r#"SELECT id AS "id!" FROM players WHERE tournament_id = ?"#,
         t.id
@@ -206,7 +219,7 @@ pub async fn save(
             continue;
         }
         // Closed questions are never changed, whatever the form says.
-        if !(t.is_open_at(now) && q.is_open_at(now)) {
+        if !q.is_open_at(now, t.is_open_at(now)) {
             skipped_closed = true;
             continue;
         }

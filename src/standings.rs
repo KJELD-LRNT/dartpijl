@@ -1,10 +1,11 @@
 //! Loading the scoring input from the database and maintaining the
 //! standings cache. The rules themselves live in `scoring.rs`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use sqlx::SqlitePool;
 
+use crate::predictions::session_of;
 use crate::scoring::{
     self, BonusQuestion, Entry, Input, MatchResult, PredictionEntry, Score, TeamEntry,
     TournamentFacts,
@@ -242,19 +243,75 @@ pub async fn load(db: &SqlitePool, tournament_id: i64) -> Result<Loaded, sqlx::E
     })
 }
 
-/// Recompute the standings and replace the cache. `previous_rank` keeps the
-/// rank from before the last change, so refreshing twice keeps the arrows.
-pub async fn refresh(db: &SqlitePool, tournament_id: i64) -> Result<Vec<Score>, sqlx::Error> {
-    let scores = load(db, tournament_id).await?.standings();
-    let old: HashMap<i64, (i64, Option<i64>)> = sqlx::query!(
-        "SELECT user_id, rank, previous_rank FROM standings_cache WHERE tournament_id = ?",
+/// The latest session with at least one result: label and its finished
+/// match ids. Sessions are afternoon/evening blocks in Dutch time.
+pub async fn latest_session(
+    db: &SqlitePool,
+    tournament_id: i64,
+) -> Result<Option<(String, HashSet<i64>)>, sqlx::Error> {
+    let finished = sqlx::query!(
+        r#"SELECT id AS "id!", start_at FROM matches
+           WHERE tournament_id = ? AND status = 'finished'"#,
         tournament_id
     )
     .fetch_all(db)
-    .await?
-    .into_iter()
-    .map(|r| (r.user_id, (r.rank, r.previous_rank)))
-    .collect();
+    .await?;
+    let Some((key, label)) = finished
+        .iter()
+        .map(|m| session_of(m.start_at))
+        .max_by_key(|(key, _)| *key)
+    else {
+        return Ok(None);
+    };
+    let ids = finished
+        .iter()
+        .filter(|m| session_of(m.start_at).0 == key)
+        .map(|m| m.id)
+        .collect();
+    Ok(Some((label, ids)))
+}
+
+/// Recompute the standings and replace the cache. `previous_rank` is the
+/// rank before the latest played session, `session_points` what that
+/// session brought (team + predictions).
+pub async fn refresh(db: &SqlitePool, tournament_id: i64) -> Result<Vec<Score>, sqlx::Error> {
+    let loaded = load(db, tournament_id).await?;
+    let scores = loaded.standings();
+
+    let latest = latest_session(db, tournament_id).await?;
+    let session_points: HashMap<i64, f64> = match &latest {
+        None => HashMap::new(),
+        Some((_, ids)) => {
+            let in_session: Vec<MatchResult> = loaded
+                .matches
+                .iter()
+                .filter(|m| ids.contains(&m.id))
+                .cloned()
+                .collect();
+            scoring::standings(&Input {
+                scoring: &loaded.scoring,
+                categories: &loaded.categories,
+                matches: &in_session,
+                questions: &[],
+                entries: &loaded.entries,
+            })
+            .into_iter()
+            .map(|s| (s.user_id, s.team + s.predictions))
+            .collect()
+        }
+    };
+    let previous_ranks = latest.as_ref().map(|_| {
+        let before: Vec<(i64, f64)> = scores
+            .iter()
+            .map(|s| {
+                (
+                    s.user_id,
+                    s.total - session_points.get(&s.user_id).copied().unwrap_or(0.0),
+                )
+            })
+            .collect();
+        scoring::competition_ranks(&before)
+    });
 
     let updated_at = now();
     let mut tx = db.begin().await?;
@@ -265,16 +322,15 @@ pub async fn refresh(db: &SqlitePool, tournament_id: i64) -> Result<Vec<Score>, 
     .execute(&mut *tx)
     .await?;
     for s in &scores {
-        let previous_rank = match old.get(&s.user_id) {
-            Some((rank, _)) if *rank != s.rank => Some(*rank),
-            Some((_, previous)) => *previous,
-            None => None,
-        };
+        let previous_rank = previous_ranks
+            .as_ref()
+            .and_then(|r| r.get(&s.user_id).copied());
+        let session = session_points.get(&s.user_id).copied().unwrap_or(0.0);
         sqlx::query!(
             "INSERT INTO standings_cache
                  (tournament_id, user_id, points, rank, previous_rank, updated_at,
-                  team_points, prediction_points, bonus_points)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  team_points, prediction_points, bonus_points, session_points)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             tournament_id,
             s.user_id,
             s.total,
@@ -283,7 +339,8 @@ pub async fn refresh(db: &SqlitePool, tournament_id: i64) -> Result<Vec<Score>, 
             updated_at,
             s.team,
             s.predictions,
-            s.bonus
+            s.bonus,
+            session
         )
         .execute(&mut *tx)
         .await?;
@@ -302,13 +359,14 @@ pub struct CachedRow {
     pub bonus_points: f64,
     pub rank: i64,
     pub previous_rank: Option<i64>,
+    pub session_points: f64,
 }
 
 pub async fn cached(db: &SqlitePool, tournament_id: i64) -> Result<Vec<CachedRow>, sqlx::Error> {
     sqlx::query_as!(
         CachedRow,
         r#"SELECT c.user_id, u.name, c.points, c.team_points, c.prediction_points, c.bonus_points,
-                  c.rank, c.previous_rank
+                  c.rank, c.previous_rank, c.session_points
            FROM standings_cache c JOIN users u ON u.id = c.user_id
            WHERE c.tournament_id = ?
            ORDER BY c.rank, u.name COLLATE NOCASE"#,

@@ -1,0 +1,102 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT p.id AS \"player_id!\", p.name, p.country, p.seed, p.category,\n              (SELECT COUNT(*) FROM team_picks tp JOIN teams t ON t.id = tp.team_id\n               WHERE tp.player_id = p.id AND t.submitted_at IS NOT NULL) AS \"picks!: i64\",\n              (SELECT COUNT(*) FROM teams t\n               WHERE t.captain_id = p.id AND t.submitted_at IS NOT NULL) AS \"captains!: i64\",\n              (SELECT MIN(m.round) FROM matches m\n               WHERE m.status = 'finished' AND m.winner_id IS NOT p.id\n                 AND (m.player1_id = p.id OR m.player2_id = p.id)) AS \"eliminated_in: i64\",\n              (SELECT MAX(m.round) FROM matches m\n               WHERE m.status = 'finished' AND m.winner_id = p.id) AS \"best_round_won: i64\"\n           FROM players p WHERE p.tournament_id = ?\n           ORDER BY 6 DESC, 7 DESC, p.seed IS NULL, p.seed, p.name",
+  "describe": {
+    "columns": [
+      {
+        "name": "player_id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "country",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "country"
+          }
+        }
+      },
+      {
+        "name": "seed",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "seed"
+          }
+        }
+      },
+      {
+        "name": "category",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "name": "picks!: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "captains!: i64",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "eliminated_in: i64",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "best_round_won: i64",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "364e5021512b500f5f28b856c6e838e9743bc8bbbfa69332026235b002cac79e"
+}
