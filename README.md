@@ -48,21 +48,32 @@ It refuses to run on a database that already has users or a tournament.
 See [`oche.example.toml`](oche.example.toml). The config path is taken from
 `--config`, then `$OCHE_CONFIG`, then `./oche.toml`.
 
-## Deployment (Proxmox LXC)
+## Install on the LXC
 
-1. Debian 12 unprivileged LXC (1 vCPU, 512 MB, 4 GB).
-2. Copy `deploy/oche.service`, `deploy/install.sh` and `oche.example.toml` to
-   the LXC and run `install.sh` as root; edit `/etc/oche/oche.toml`.
-3. On the (Linux) dev machine: `apt install musl-tools` and
-   `rustup target add x86_64-unknown-linux-musl`, then
-   `deploy/deploy.sh root@<lxc>` builds a static binary, copies it and
-   restarts the service.
-4. Reverse proxy (Pangolin/Caddy) → `http://<lxc>:8080`, TLS at the proxy.
-   Put the proxy IP in `trusted_proxies`. Block `/admin` at the proxy as well;
-   admins reach the LXC directly over Tailscale.
-5. Monitor `GET /healthz`.
+On Debian 12 or 13 (x86-64), as root:
 
-Backups: daily PBS snapshot of the LXC, plus an hourly `VACUUM INTO` snapshot
-in `backup_dir` (default `/var/lib/oche/backup`, newest 48 kept). `oche backup`
-writes one on demand. To restore: stop the service, copy a snapshot over
-`oche.db` (remove `oche.db-wal`/`-shm`), start the service.
+```sh
+curl -fsSL https://raw.githubusercontent.com/KJELD-LRNT/dartpijl/main/install.sh | sudo bash
+```
+
+Run it again to update: it backs up, restore-tests the backup with the new
+version, switches over and rolls back by itself when the new version doesn't
+come up. Proxmox, Tailscale, Pangolin/Caddy, backups and the timeline up to
+11 December: [`deploy/INSTALL.md`](deploy/INSTALL.md).
+
+## Releases
+
+A release is a tag. Bump `version` in `Cargo.toml`, commit, then:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+| Workflow | Runs on | Checks | Produces |
+| --- | --- | --- | --- |
+| [CI](.github/workflows/ci.yml) | pull requests, pushes to `main` | `cargo fmt`, `clippy -D warnings`, tests, 3 dress rehearsals (engine vs. independent SQL), `cargo audit` | – |
+| [Installer](.github/workflows/installer.yml) | changes to `install.sh`, `deploy/**`, `oche.example.toml` | shellcheck; package built in `rust:1-bookworm`; **matrix Debian 12 and 13**: install with `--yes`, config and admin invite, `/healthz`, `/admin` 404 on the public port and reachable on the admin port, backup + restore test as the service user, rerun recognises the version, reinstall runs backup + restore test, uninstall asks twice and keeps data | – |
+| [Release](.github/workflows/release.yml) | tag `v*` (or by hand for an existing tag) | tag matches `Cargo.toml`, tests, `--version`, dress rehearsal with the release binary | GitHub Release: `oche-vX.Y.Z-x86_64-debian12.tar.gz` (+ `.sha256`) and `install.sh` |
+
+The binary is built on Debian 12 (glibc 2.36), so it runs on Debian 12 and
+newer. `deploy/build.sh` does the same build locally with Docker.

@@ -44,6 +44,86 @@ pub async fn run(db: &SqlitePool, dir: &Path, keep: usize) -> anyhow::Result<Pat
     Ok(path)
 }
 
+/// The newest snapshot in `dir`, if any.
+pub async fn latest(dir: &Path) -> anyhow::Result<Option<PathBuf>> {
+    let mut newest: Option<String> = None;
+    let mut entries = tokio::fs::read_dir(dir)
+        .await
+        .with_context(|| format!("cannot read backup directory {}", dir.display()))?;
+    while let Some(entry) = entries.next_entry().await? {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with(PREFIX)
+            && name.ends_with(SUFFIX)
+            && newest.as_ref().is_none_or(|n| name > *n)
+        {
+            newest = Some(name);
+        }
+    }
+    Ok(newest.map(|n| dir.join(n)))
+}
+
+#[derive(Debug)]
+pub struct RestoreReport {
+    pub users: i64,
+    pub matches: i64,
+    pub finished: i64,
+    pub teams: i64,
+    pub participants: usize,
+}
+
+/// Restore `snapshot` into a scratch copy with *this* binary: apply its
+/// migrations, check integrity and recompute the standings. The snapshot
+/// and the live database are never touched.
+pub async fn restore_test(snapshot: &Path) -> anyhow::Result<RestoreReport> {
+    let scratch = std::env::temp_dir().join(format!(
+        "oche-restore-test-{}-{}",
+        std::process::id(),
+        OffsetDateTime::now_utc().unix_timestamp()
+    ));
+    tokio::fs::create_dir_all(&scratch).await?;
+    let copy = scratch.join("oche.db");
+    let result = async {
+        tokio::fs::copy(snapshot, &copy)
+            .await
+            .with_context(|| format!("cannot copy {}", snapshot.display()))?;
+        let db = crate::db::connect(&copy)
+            .await
+            .context("migrations failed")?;
+        let check: String = sqlx::query_scalar("PRAGMA integrity_check")
+            .fetch_one(&db)
+            .await?;
+        anyhow::ensure!(check == "ok", "integrity check failed: {check}");
+        let users = sqlx::query_scalar!("SELECT COUNT(*) FROM users")
+            .fetch_one(&db)
+            .await?;
+        let matches = sqlx::query_scalar!("SELECT COUNT(*) FROM matches")
+            .fetch_one(&db)
+            .await?;
+        let finished =
+            sqlx::query_scalar!("SELECT COUNT(*) FROM matches WHERE status = 'finished'")
+                .fetch_one(&db)
+                .await?;
+        let teams = sqlx::query_scalar!("SELECT COUNT(*) FROM teams")
+            .fetch_one(&db)
+            .await?;
+        let participants = match crate::tournament::current(&db).await? {
+            Some(t) => crate::standings::refresh(&db, t.id).await?.len(),
+            None => 0,
+        };
+        db.close().await;
+        Ok(RestoreReport {
+            users,
+            matches,
+            finished,
+            teams,
+            participants,
+        })
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&scratch).await;
+    result
+}
+
 /// Delete all but the newest `keep` snapshots. File names sort by time.
 pub async fn prune(dir: &Path, keep: usize) -> anyhow::Result<()> {
     let mut names = Vec::new();
@@ -117,6 +197,18 @@ mod tests {
         assert_eq!(left.len(), 2, "{left:?}");
         assert_eq!(left[0], "oche-20200101-010000.db");
         assert!(dir.join("other.txt").exists());
+
+        // The newest snapshot restores cleanly with this binary.
+        let newest = latest(&dir).await.expect("latest").expect("a snapshot");
+        assert_eq!(newest, path);
+        let report = restore_test(&newest).await.expect("restore test");
+        assert_eq!(report.users, 0);
+        // A broken file does not.
+        tokio::fs::write(dir.join("oche-29990101-000000.db"), b"not a database")
+            .await
+            .expect("write");
+        let broken = latest(&dir).await.expect("latest").expect("a snapshot");
+        assert!(restore_test(&broken).await.is_err());
         db.close().await;
         let _ = tokio::fs::remove_dir_all(&dir).await;
         let _ = tokio::fs::remove_dir_all(&source_dir).await;

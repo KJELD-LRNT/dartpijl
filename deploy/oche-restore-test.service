@@ -1,0 +1,17 @@
+[Unit]
+Description=Oche restore test (newest snapshot into a scratch copy)
+Documentation=file:///usr/local/share/doc/oche/INSTALL.md
+
+[Service]
+Type=oneshot
+User=oche
+Group=oche
+ExecStart=/usr/local/bin/oche --config /etc/oche/oche.toml restore-test
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/etc/oche /var/lib/oche
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX

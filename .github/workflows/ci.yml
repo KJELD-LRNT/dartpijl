@@ -1,8 +1,18 @@
+# Checks for pull requests and for main: the same gate as before every
+# commit (fmt, clippy, tests) plus the RustSec vulnerability audit.
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -10,13 +20,36 @@ env:
 
 jobs:
   check:
+    name: fmt, clippy, tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: Dress rehearsal (engine vs. independent SQL)
+        run: |
+          for seed in 1 2 3; do
+            cargo run --quiet --locked -- --db "$RUNNER_TEMP/sim-$seed.db" simulate \
+              --participants 40 --seed "$seed" --report "$RUNNER_TEMP/rapport-$seed.md"
+          done
+
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: RustSec advisories
+        run: cargo audit

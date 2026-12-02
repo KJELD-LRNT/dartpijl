@@ -1,33 +1,36 @@
 [Unit]
-Description=Oche - WK Darts Poule
-After=network-online.target
+Description=Oche (WK Darts Poule)
+Documentation=file:///usr/local/share/doc/oche/INSTALL.md
+After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=oche
 Group=oche
-ExecStart=/opt/oche/oche --config /etc/oche/oche.toml serve
+ExecStart=/usr/local/bin/oche --config /etc/oche/oche.toml serve
 Restart=on-failure
-RestartSec=2
+RestartSec=5s
 Environment=RUST_LOG=oche=info,tower_http=info
+UMask=0027
 
 # Hardening
 NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
-LockPersonality=yes
 RestrictNamespaces=yes
+LockPersonality=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 CapabilityBoundingSet=
 ReadWritePaths=/var/lib/oche
 ReadOnlyPaths=/etc/oche
+MemoryMax=300M
 
 [Install]
 WantedBy=multi-user.target

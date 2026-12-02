@@ -184,3 +184,21 @@ async fn login_posts_are_rate_limited() {
     // Loading the page is never limited.
     assert_eq!(send(&t.app, get("/login", "")).await.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn admin_listener_counts_as_admin_network() {
+    // Through `tailscale serve` the peer is loopback, not a tailnet address.
+    let t = test_app("127.0.0.1:5000").await;
+    let token = invite(&t.state, true).await;
+    let cookies = register(&t, &token, "admin@example.nl").await;
+    // On the public listener: hidden.
+    let reply = send(&t.app, get("/admin", &cookies)).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    // On the admin listener: allowed.
+    let admin_app = t
+        .app
+        .clone()
+        .layer(axum::Extension(oche::net::AdminListener));
+    let reply = send(&admin_app, get("/admin", &cookies)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+}

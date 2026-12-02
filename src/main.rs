@@ -8,12 +8,20 @@ use oche::{AppState, db};
 use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "\
-Usage: oche [--config <path>] <command>
+Usage: oche [--config <path>] [--db <path>] <command>
 
 Commands:
   serve                      Run the web server (default)
   migrate                    Run database migrations and exit
-  backup                     Write a database snapshot now and exit
+  backup                     Write a database snapshot now and print its path
+  restore-test [--file <f>]  Restore a snapshot (default: the newest) into a
+                             scratch copy with this binary and check it. The
+                             live database is not opened.
+  invite [options]           Create an invite link and print it
+      --admin                The invite grants admin rights
+      --uses <n>             Number of registrations allowed (default 1)
+      --days <n>             Days the link stays valid (default 7)
+      --note <text>          Description shown in the admin screen
   simulate [options]         Dress rehearsal: fill an EMPTY database with a
                              simulated tournament and write a check report
       --participants <n>     Number of participants (default 12)
@@ -23,11 +31,8 @@ Commands:
 Global options:
   --config <path>            Configuration file
   --db <path>                Use this database file instead of the configured one
-  invite [options]           Create an invite link and print it
-      --admin                The invite grants admin rights
-      --uses <n>             Number of registrations allowed (default 1)
-      --days <n>             Days the link stays valid (default 7)
-      --note <text>          Description shown in the admin screen
+  -V, --version              Print the version
+  -h, --help                 Print this help
 
 The config path defaults to $OCHE_CONFIG, then ./oche.toml. Without a config
 file the built-in defaults are used.";
@@ -36,6 +41,9 @@ enum Command {
     Serve,
     Migrate,
     Backup,
+    RestoreTest {
+        file: Option<PathBuf>,
+    },
     Simulate {
         participants: usize,
         seed: u64,
@@ -58,6 +66,7 @@ fn parse_args() -> anyhow::Result<Args> {
     let mut participants = 12;
     let mut seed = 2026;
     let mut report = PathBuf::from("simulatie-rapport.md");
+    let mut file = None;
     let mut invite = NewInvite {
         created_by: None,
         max_uses: 1,
@@ -74,6 +83,13 @@ fn parse_args() -> anyhow::Result<Args> {
                 println!("{USAGE}");
                 std::process::exit(0);
             }
+            "-V" | "--version" => {
+                println!("oche {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
+            "--file" => file = Some(PathBuf::from(value(&mut args, "--file")?)),
+            // Accepted for symmetry with kwartje; the newest is the default.
+            "--latest" => file = None,
             "--config" => config = Some(PathBuf::from(value(&mut args, "--config")?)),
             "--db" => database = Some(PathBuf::from(value(&mut args, "--db")?)),
             "--participants" => participants = value(&mut args, "--participants")?.parse()?,
@@ -83,7 +99,9 @@ fn parse_args() -> anyhow::Result<Args> {
             "--uses" => invite.max_uses = value(&mut args, "--uses")?.parse()?,
             "--days" => invite.valid_days = value(&mut args, "--days")?.parse()?,
             "--note" => invite.note = Some(value(&mut args, "--note")?),
-            "serve" | "migrate" | "backup" | "simulate" | "invite" if command.is_none() => {
+            "serve" | "migrate" | "backup" | "restore-test" | "simulate" | "invite"
+                if command.is_none() =>
+            {
                 command = Some(arg)
             }
             other => bail!("unknown argument `{other}`\n\n{USAGE}"),
@@ -93,6 +111,7 @@ fn parse_args() -> anyhow::Result<Args> {
         None | Some("serve") => Command::Serve,
         Some("migrate") => Command::Migrate,
         Some("backup") => Command::Backup,
+        Some("restore-test") => Command::RestoreTest { file },
         Some("simulate") => Command::Simulate {
             participants,
             seed,
@@ -124,7 +143,10 @@ fn load_config(path: Option<PathBuf>) -> anyhow::Result<Config> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Logs go to stderr (journald reads both); stdout is for command output
+    // that scripts capture, like the path printed by `oche backup`.
     tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
         .with_env_filter(
             EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| EnvFilter::new("oche=info,tower_http=info")),
@@ -136,11 +158,35 @@ async fn main() -> anyhow::Result<()> {
     if let Some(database) = args.database {
         config.database_path = database;
     }
+    // Only open (and migrate) the live database for commands that need it.
+    if let Command::RestoreTest { file } = args.command {
+        let snapshot = match file {
+            Some(file) => file,
+            None => oche::backup::latest(&config.backup_dir())
+                .await?
+                .with_context(|| format!("no snapshots in {}", config.backup_dir().display()))?,
+        };
+        let report = oche::backup::restore_test(&snapshot)
+            .await
+            .with_context(|| format!("restore test of {} failed", snapshot.display()))?;
+        println!(
+            "Hersteltest geslaagd: {} ({} gebruikers, {} teams, {}/{} partijen gespeeld, klassement van {} deelnemers herberekend).",
+            snapshot.display(),
+            report.users,
+            report.teams,
+            report.finished,
+            report.matches,
+            report.participants
+        );
+        return Ok(());
+    }
+
     let pool = db::connect(&config.database_path)
         .await
         .with_context(|| format!("cannot open database {}", config.database_path.display()))?;
 
     match args.command {
+        Command::RestoreTest { .. } => {}
         Command::Migrate => {
             println!("Database is up to date.");
         }
@@ -191,19 +237,40 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Serve => {
             let bind = config.bind;
+            let admin_bind = config.admin_bind;
             let state = AppState::new(pool, config);
             oche::tasks::spawn(state.clone());
             let app = oche::router(state);
+
             let listener = tokio::net::TcpListener::bind(bind)
                 .await
                 .with_context(|| format!("cannot bind {bind}"))?;
             tracing::info!(%bind, "Oche is listening");
-            axum::serve(
+            let public = axum::serve(
                 listener,
-                app.into_make_service_with_connect_info::<SocketAddr>(),
+                app.clone()
+                    .into_make_service_with_connect_info::<SocketAddr>(),
             )
-            .with_graceful_shutdown(shutdown_signal())
-            .await?;
+            .with_graceful_shutdown(shutdown_signal());
+
+            match admin_bind {
+                None => public.await?,
+                Some(admin_bind) => {
+                    let listener = tokio::net::TcpListener::bind(admin_bind)
+                        .await
+                        .with_context(|| format!("cannot bind admin listener {admin_bind}"))?;
+                    tracing::info!(%admin_bind, "admin listener (for tailscale serve)");
+                    let admin_app = app.layer(axum::Extension(oche::net::AdminListener));
+                    let admin = axum::serve(
+                        listener,
+                        admin_app.into_make_service_with_connect_info::<SocketAddr>(),
+                    )
+                    .with_graceful_shutdown(shutdown_signal());
+                    let (a, b) = tokio::join!(async { public.await }, async { admin.await });
+                    a?;
+                    b?;
+                }
+            }
         }
     }
     Ok(())

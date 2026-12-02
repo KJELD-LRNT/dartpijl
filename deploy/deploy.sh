@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# Build a static binary and roll it out to the LXC.
-# Usage: deploy/deploy.sh root@oche-lxc
+# Hotfix without a release: build for Debian 12 and copy the binary to the
+# LXC, with a backup and a restore test first. The normal way to update is
+# a GitHub release plus install.sh.
+#
+#   deploy/deploy.sh root@oche-lxc
 set -euo pipefail
 host="${1:?usage: deploy.sh <ssh-host>}"
 cd "$(dirname "$0")/.."
-CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-musl-gcc}" \
-  SQLX_OFFLINE=true cargo build --release --target x86_64-unknown-linux-musl
-scp target/x86_64-unknown-linux-musl/release/oche "$host:/opt/oche/oche.new"
-ssh "$host" 'install -m 0755 /opt/oche/oche.new /opt/oche/oche && rm /opt/oche/oche.new \
-  && systemctl restart oche && sleep 1 && systemctl --no-pager --lines=5 status oche'
+deploy/build.sh
+scp target/release/oche "$host:/tmp/oche.new"
+ssh "$host" 'set -e
+  chmod 0755 /tmp/oche.new
+  runuser -u oche -- /usr/local/bin/oche --config /etc/oche/oche.toml backup
+  runuser -u oche -- /tmp/oche.new --config /etc/oche/oche.toml restore-test
+  cp -p /usr/local/bin/oche /usr/local/bin/oche.vorige
+  install -m 0755 /tmp/oche.new /usr/local/bin/oche && rm /tmp/oche.new
+  systemctl restart oche
+  sleep 2
+  systemctl --no-pager --lines=5 status oche'

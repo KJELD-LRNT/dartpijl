@@ -22,6 +22,12 @@ pub struct Config {
     #[serde(default = "default_public_url")]
     pub public_url: String,
 
+    /// Optional second listener for the admin area, e.g. `127.0.0.1:8081`
+    /// behind `tailscale serve`. Every request on it counts as coming from
+    /// the admin network (`is_admin` is still required). Keep it on loopback.
+    #[serde(default)]
+    pub admin_bind: Option<SocketAddr>,
+
     /// Reverse proxies whose `X-Forwarded-For` header is trusted.
     #[serde(default)]
     pub trusted_proxies: Vec<IpNet>,
@@ -85,6 +91,7 @@ impl Default for Config {
         Self {
             database_path: default_database_path(),
             bind: default_bind(),
+            admin_bind: None,
             public_url: default_public_url(),
             trusted_proxies: Vec::new(),
             admin_subnets: default_admin_subnets(),
@@ -100,6 +107,16 @@ impl Config {
     pub fn from_toml(text: &str) -> anyhow::Result<Self> {
         let mut config: Config = toml::from_str(text).context("invalid configuration")?;
         config.public_url = config.public_url.trim_end_matches('/').to_owned();
+        if let Some(admin) = config.admin_bind {
+            if !admin.ip().is_loopback() {
+                anyhow::bail!(
+                    "admin_bind must be a loopback address (127.0.0.1 or ::1), got {admin}"
+                );
+            }
+            if admin == config.bind {
+                anyhow::bail!("admin_bind must differ from bind");
+            }
+        }
         Ok(config)
     }
 
@@ -136,6 +153,13 @@ mod tests {
         let text = include_str!("../oche.example.toml");
         let config = Config::from_toml(text).expect("example config must parse");
         assert!(!config.public_url.ends_with('/'));
+    }
+
+    #[test]
+    fn admin_bind_must_be_loopback() {
+        assert!(Config::from_toml("admin_bind = \"127.0.0.1:8081\"").is_ok());
+        assert!(Config::from_toml("admin_bind = \"0.0.0.0:8081\"").is_err());
+        assert!(Config::from_toml("admin_bind = \"127.0.0.1:8080\"").is_err());
     }
 
     #[test]

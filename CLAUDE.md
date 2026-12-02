@@ -67,6 +67,20 @@ plan (in Dutch) is in `docs/opzet.md`.
 - Admin changes to results go into `audit_log`.
 - Scoring logic must be pure functions with unit tests per rule.
 
+## Deploy and releases
+
+- `install.sh` (Dutch prompts, like kwartje's installer) installs/updates on
+  Debian 12/13: `/usr/local/bin/oche`, `/etc/oche/oche.toml`, `/var/lib/oche`.
+  `deploy/INSTALL.md` is the full guide. Keep the installer workflow green when
+  touching `install.sh`, `deploy/**` or `oche.example.toml`.
+- Public traffic on `bind` (behind the proxy), admin on `admin_bind`
+  (loopback, behind `tailscale serve`); see `net::AdminListener`.
+- Logs go to stderr; stdout is for output scripts capture (`oche backup`
+  prints the snapshot path).
+- `oche restore-test` never opens the live database; the installer runs it
+  with the *new* binary before switching versions.
+- Release = tag `vX.Y.Z` matching `Cargo.toml`; see the table in README.
+
 ## sqlx offline mode
 
 `.sqlx/` holds the query metadata so builds work without a database
