@@ -31,3 +31,12 @@ session_days = 30
 # Hourly VACUUM INTO snapshots (default: backup/ next to the database).
 backup_dir = "/var/lib/dartpijl/backup"
 backup_keep = 48
+
+# Automatic results from DataSportsAPI (https://datasportsapi.com, free key:
+# 100 calls a day). With a key, start times, results and stats (180's,
+# highest finish, average) are filled in by themselves every 20 minutes;
+# results you enter yourself are never overwritten. Leave empty to enter
+# everything by hand. DARTPIJL_DATASPORTSAPI_KEY overrides this.
+# datasportsapi_key = "sk_live_..."
+# datasportsapi_league = 195852
+# sync_interval_minutes = 20

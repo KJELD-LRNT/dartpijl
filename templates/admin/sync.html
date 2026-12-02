@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Automatische uitslagen{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Automatische uitslagen</h1>
+  {% if enabled %}
+  <p><span class="badge open">aan</span> Elke {{ interval }} minuten haalt Dartpijl speeltijden, uitslagen, 180's, hoogste uitgooi en gemiddelde op bij DataSportsAPI. Een uitslag die je zelf invoert, wordt nooit overschreven. Een negendarter vink je zelf aan.</p>
+  {% else %}
+  <p><span class="badge closed">uit</span> Er is geen DataSportsAPI-sleutel ingesteld. Zet <code>datasportsapi_key</code> in <code>/etc/dartpijl/dartpijl.toml</code> en herstart de service, of voer de uitslagen zelf in.</p>
+  {% endif %}
+  {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><th>Laatste keer</th><td>{{ last_run }}</td></tr>
+      <tr><th>Verzoeken over vandaag</th><td>{{ remaining }}</td></tr>
+      <tr><th>Spelers gekoppeld</th><td>{{ linked }} van {{ players }}</td></tr>
+      <tr><th>Uitslagen via de bron</th><td>{{ synced_results }}</td></tr>
+    </tbody>
+  </table></div>
+  {% if enabled %}
+  <form method="post" action="/admin/sync">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Nu bijwerken</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Meldingen</h2>
+  {% if log.is_empty() %}<p class="muted">Nog geen meldingen.</p>{% else %}
+  <ul class="sync-log">
+    {% for l in log %}
+    <li class="{{ l.level }}"><span class="muted small">{{ l.at }}</span> {{ l.message }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

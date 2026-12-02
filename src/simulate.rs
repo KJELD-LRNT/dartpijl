@@ -314,7 +314,7 @@ pub async fn run(db: &SqlitePool, options: &Options) -> anyhow::Result<Summary> 
                 results::set_start(
                     db,
                     tournament_id,
-                    admin_id,
+                    Some(admin_id),
                     m.id,
                     Some(start_time(round, index, count)),
                 )
@@ -372,9 +372,15 @@ pub async fn run(db: &SqlitePool, options: &Options) -> anyhow::Result<Summary> 
                 stats1: random_stats(&mut rng, m.best_of),
                 stats2: random_stats(&mut rng, m.best_of),
             };
-            results::save(db, tournament_id, admin_id, m.id, &input)
-                .await
-                .map_err(|e| anyhow::anyhow!("result {}: {e}", m.id))?;
+            results::save(
+                db,
+                tournament_id,
+                results::ResultSource::Admin(admin_id),
+                m.id,
+                &input,
+            )
+            .await
+            .map_err(|e| anyhow::anyhow!("result {}: {e}", m.id))?;
         }
     }
 

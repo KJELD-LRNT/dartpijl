@@ -1,11 +1,13 @@
 //! Periodic background work, run by a single `tokio::time::interval`:
-//! session cleanup every minute and an hourly database snapshot.
+//! session cleanup every minute, an hourly database snapshot and, with a
+//! DataSportsAPI key, the result sync every `sync_interval_minutes`.
 
 use std::time::{Duration, Instant};
 
 use crate::auth::delete_expired_sessions;
 use crate::state::AppState;
-use crate::{backup, standings, tournament};
+use crate::time_util::now;
+use crate::{backup, standings, sync, tournament};
 
 const BACKUP_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -16,6 +18,11 @@ pub fn spawn(state: AppState) {
             tracing::error!(error = ?err, "initial standings refresh failed");
         }
         let mut last_backup: Option<Instant> = None;
+        let mut last_sync: Option<Instant> = None;
+        let sync_every = Duration::from_secs(state.config.sync_interval_minutes.max(5) * 60);
+        if state.sync.is_some() {
+            tracing::info!(minutes = sync_every.as_secs() / 60, "result sync enabled");
+        }
         let mut interval = tokio::time::interval(Duration::from_secs(60));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
@@ -31,6 +38,10 @@ pub fn spawn(state: AppState) {
                 }
                 // Also after a failure: retry in an hour, not every minute.
                 last_backup = Some(Instant::now());
+            }
+            if state.sync.is_some() && last_sync.is_none_or(|t| t.elapsed() >= sync_every) {
+                run_sync(&state, false).await;
+                last_sync = Some(Instant::now());
             }
         }
     });
@@ -49,4 +60,36 @@ async fn cleanup(state: &AppState) -> anyhow::Result<()> {
         tracing::debug!(removed, "expired sessions removed");
     }
     Ok(())
+}
+
+/// Run one sync now, logging failures for the admin. Returns a Dutch
+/// one-line summary.
+pub async fn run_sync(state: &AppState, force: bool) -> String {
+    let Some(source) = state.sync.clone() else {
+        return "Automatische uitslagen staan uit (geen DataSportsAPI-sleutel).".to_owned();
+    };
+    let _guard = state.sync_lock.lock().await;
+    match sync::run_once(&state.db, source.as_ref(), now(), force).await {
+        Ok(s) => {
+            if s.results > 0 || s.start_times > 0 || s.linked_players > 0 {
+                tracing::info!(?s, "sync done");
+            }
+            format!(
+                "Bijgewerkt: {} dagen, {} partijen bij de bron, {} uitslagen, {} starttijden, {} spelers gekoppeld.",
+                s.days.len(),
+                s.fixtures,
+                s.results,
+                s.start_times,
+                s.linked_players
+            )
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "sync failed");
+            let message = format!("Synchroniseren mislukt: {err}");
+            if let Err(e) = sync::log(&state.db, "error", &message).await {
+                tracing::error!(error = %e, "could not write sync log");
+            }
+            message
+        }
+    }
 }

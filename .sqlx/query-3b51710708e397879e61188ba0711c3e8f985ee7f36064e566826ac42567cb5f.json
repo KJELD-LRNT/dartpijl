@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(external_id) AS \"linked!: i64\", COUNT(*) AS \"total!: i64\"\n                   FROM players WHERE tournament_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "linked!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "total!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "3b51710708e397879e61188ba0711c3e8f985ee7f36064e566826ac42567cb5f"
+}

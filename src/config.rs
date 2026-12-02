@@ -52,6 +52,24 @@ pub struct Config {
     /// Number of snapshots to keep.
     #[serde(default = "default_backup_keep")]
     pub backup_keep: usize,
+
+    /// DataSportsAPI secret key (`sk_live_…`). With a key, results, stats
+    /// and start times are synced automatically. `DARTPIJL_DATASPORTSAPI_KEY`
+    /// in the environment takes precedence.
+    #[serde(default)]
+    pub datasportsapi_key: Option<String>,
+
+    /// DataSportsAPI base URL.
+    #[serde(default = "default_datasportsapi_url")]
+    pub datasportsapi_url: String,
+
+    /// DataSportsAPI league id of the PDC World Championship.
+    #[serde(default = "default_datasportsapi_league")]
+    pub datasportsapi_league: i64,
+
+    /// Minutes between syncs of today's matches.
+    #[serde(default = "default_sync_interval")]
+    pub sync_interval_minutes: u64,
 }
 
 fn default_database_path() -> PathBuf {
@@ -86,6 +104,18 @@ fn default_backup_keep() -> usize {
     48
 }
 
+fn default_datasportsapi_url() -> String {
+    "https://api.datasportsapi.com".to_owned()
+}
+
+fn default_datasportsapi_league() -> i64 {
+    195_852
+}
+
+fn default_sync_interval() -> u64 {
+    20
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -99,6 +129,10 @@ impl Default for Config {
             session_days: default_session_days(),
             backup_dir: None,
             backup_keep: default_backup_keep(),
+            datasportsapi_key: None,
+            datasportsapi_url: default_datasportsapi_url(),
+            datasportsapi_league: default_datasportsapi_league(),
+            sync_interval_minutes: default_sync_interval(),
         }
     }
 }
@@ -118,6 +152,15 @@ impl Config {
             }
         }
         Ok(config)
+    }
+
+    /// The sync key: environment first, then the config file. Empty = off.
+    pub fn sync_key(&self) -> Option<String> {
+        std::env::var("DARTPIJL_DATASPORTSAPI_KEY")
+            .ok()
+            .or_else(|| self.datasportsapi_key.clone())
+            .map(|k| k.trim().to_owned())
+            .filter(|k| !k.is_empty())
     }
 
     pub fn backup_dir(&self) -> PathBuf {

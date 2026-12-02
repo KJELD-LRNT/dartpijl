@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE matches SET sets1 = NULL, sets2 = NULL, winner_id = NULL, status = 'scheduled',\n             result_source = NULL WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "dd9af70079249f87e40aaff1d82ab196b5afe9d7767b5c9edb4516cb3142bbb2"
+}

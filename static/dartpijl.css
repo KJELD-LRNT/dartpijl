@@ -245,3 +245,11 @@ fieldset.match.has-joker { border-color: var(--accent); }
 .sticky-save { background: rgba(18,26,48,.97); border-color: var(--border); }
 .notice { background: var(--notice); }
 .round-tabs a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Sync log */
+.sync-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.sync-log li { padding-left: 12px; border-left: 3px solid var(--border); }
+.sync-log li.warn { border-left-color: #ffb020; }
+.sync-log li.error { border-left-color: var(--danger); }
+.sync-log li.info { border-left-color: var(--good); }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: .9em; }

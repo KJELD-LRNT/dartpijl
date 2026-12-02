@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT created_at, level, message FROM sync_log ORDER BY id DESC LIMIT 30",
+  "describe": {
+    "columns": [
+      {
+        "name": "created_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sync_log",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "level",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_log",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "name": "message",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_log",
+            "name": "message"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fc52c285adf0ead0cf70dcbb6f3c52917df6d566e39d3e26da91ebca657afae8"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE matches SET external_id = ? WHERE id = ? AND external_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d480a13f214f5b500944f3fc783d44c4d0d5cc6d54e6f8ba3d863d1be5030df8"
+}

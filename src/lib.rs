@@ -21,6 +21,7 @@ pub mod scoring;
 pub mod simulate;
 pub mod standings;
 pub mod state;
+pub mod sync;
 pub mod tasks;
 pub mod team;
 pub mod time_util;

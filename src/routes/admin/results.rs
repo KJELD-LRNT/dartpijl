@@ -259,7 +259,7 @@ pub async fn save(
         .await?
         .ok_or_else(|| ResultError::Invalid("Deze partij bestaat niet.".to_owned()))?;
         if current != start_at {
-            results::set_start(&state.db, t.id, user.id, match_id, start_at).await?;
+            results::set_start(&state.db, t.id, Some(user.id), match_id, start_at).await?;
         }
 
         let sets1 = parse_int(&form, "p1_sets").map_err(ResultError::Invalid)?;
@@ -273,7 +273,14 @@ pub async fn save(
                     stats1: parse_stats(&form, "p1").map_err(ResultError::Invalid)?,
                     stats2: parse_stats(&form, "p2").map_err(ResultError::Invalid)?,
                 };
-                results::save(&state.db, t.id, user.id, match_id, &input).await
+                results::save(
+                    &state.db,
+                    t.id,
+                    results::ResultSource::Admin(user.id),
+                    match_id,
+                    &input,
+                )
+                .await
             }
             _ => Err(ResultError::Invalid(
                 "Vul de sets van beide spelers in.".to_owned(),
