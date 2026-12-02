@@ -202,3 +202,18 @@ async fn admin_listener_counts_as_admin_network() {
     let reply = send(&admin_app, get("/admin", &cookies)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }
+
+#[tokio::test]
+async fn fonts_are_served_from_the_binary() {
+    let t = test_app("203.0.113.1:5000").await;
+    let font = send(
+        &t.app,
+        get("/static/fonts/barlow-condensed-latin-800-normal.woff2", ""),
+    )
+    .await;
+    assert_eq!(font.status, StatusCode::OK);
+    let license = send(&t.app, get("/static/fonts/OFL.txt", "")).await;
+    assert!(license.body.contains("SIL Open Font License"));
+    let missing = send(&t.app, get("/static/fonts/../dartpijl.css", "")).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+}

@@ -1,28 +1,24 @@
-/* Dartpijl: minimal, mobile-first stylesheet. No build step. */
+/* Dartpijl, look "Podium": the stage at night. Always dark; board red for
+   actions, board green for good news, a condensed scoreboard face for
+   headings and figures. Mobile-first, no build step. */
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-style: normal; font-display: swap; src: url(/static/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-style: normal; font-display: swap; src: url(/static/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; font-style: normal; font-display: swap; src: url(/static/fonts/barlow-condensed-latin-800-normal.woff2) format("woff2"); }
 :root {
-  --bg: #f6f4ef;
-  --surface: #ffffff;
-  --text: #1c1b19;
-  --muted: #6b675f;
-  --border: #dcd7cc;
-  --accent: #0f7a3c;      /* dartboard green */
+  color-scheme: dark;
+  --bg: #0a0e1c;
+  --surface: #121a30;
+  --surface-2: #0c1224;
+  --text: #f3eee4;
+  --muted: #9aa4bd;
+  --border: #232d4a;
+  --accent: #ff4b45;      /* board red: buttons, choices, joker */
   --accent-text: #ffffff;
-  --danger: #b3261e;      /* dartboard red */
-  --notice: #e8f3ec;
-  --radius: 10px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141412;
-    --surface: #1e1d1a;
-    --text: #ecebe6;
-    --muted: #a19d93;
-    --border: #3a3832;
-    --accent: #2fa862;
-    --accent-text: #0b0b0a;
-    --danger: #ef6b62;
-    --notice: #1d2e23;
-  }
+  --good: #3ccf7a;        /* board green: links, complete, gained */
+  --danger: #ff6b66;
+  --notice: #18233f;
+  --radius: 14px;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -32,7 +28,7 @@ body {
   color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-a { color: var(--accent); }
+a { color: var(--good); }
 main { max-width: 960px; margin: 0 auto; padding: 16px; }
 footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 24px 16px; }
 h1 { font-size: 1.5rem; margin: 0 0 12px; }
@@ -43,9 +39,6 @@ h2 { font-size: 1.15rem; margin: 16px 0 8px; }
   padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.brand { font-weight: 700; text-decoration: none; color: var(--text); font-size: 1.1rem; }
-.topbar nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.topbar nav a { text-decoration: none; }
 
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -175,3 +168,80 @@ h2.group { margin: 24px 0 8px; }
 @media (max-width: 480px) {
   .standings .detail { display: none; }
 }
+
+
+/* --- Podium ------------------------------------------------------------ */
+body { background: radial-gradient(120% 60% at 50% -10%, #1c2850 0%, var(--bg) 60%) fixed, var(--bg); }
+h1, h2, h3, legend, .brand-name { font-family: var(--display); letter-spacing: .01em; }
+h1 { font-size: 2.1rem; font-weight: 800; line-height: 1.05; }
+h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+h3 { font-size: 1.2rem; font-weight: 700; }
+legend { font-weight: 700; font-size: 1.15rem; }
+.card { background: var(--surface); border-color: var(--border); border-radius: var(--radius); }
+button { border-radius: 999px; }
+button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=datetime-local], select, textarea { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+td, th, .counter, .num { font-variant-numeric: tabular-nums; }
+
+/* Header and brand: a dartboard ring as the mark. */
+.topbar { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--border); padding: 10px 16px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; }
+.brand-mark { width: 26px; height: 26px; border-radius: 50%; flex: none; background: radial-gradient(circle, var(--accent) 0 18%, #f3eee4 19% 30%, var(--good) 31% 45%, #f3eee4 46% 58%, #11182e 59% 100%); box-shadow: 0 0 0 2px #f3eee4 inset; }
+.brand-name { font-size: 1.6rem; font-weight: 800; line-height: 1; }
+
+/* Navigation: header links on wide screens, a tab bar on phones. */
+.tabs { display: flex; align-items: center; gap: 4px; }
+.tabs > a, .more summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 600; cursor: pointer; }
+.tabs > a:hover, .more summary:hover { color: var(--text); }
+.tabs > a[aria-current="page"] { color: var(--text); background: var(--surface); }
+.tabs > a svg, .more summary svg { width: 20px; height: 20px; flex: none; }
+.more { position: relative; border: 0; padding: 0; }
+.more summary { list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: grid; gap: 2px; z-index: 40; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.more:not([open]) .more-menu { display: none; }
+.more-menu a, .more-menu button { display: block; font-size: 1rem; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 500; background: none; }
+.more-menu a:hover, .more-menu button:hover { background: var(--notice); }
+.more-menu form { margin: 0; display: block; }
+.more-menu .logout { color: var(--danger); }
+@media (max-width: 640px) {
+  .topbar { display: flex; justify-content: space-between; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px)); background: #0d1326; border-top: 1px solid var(--border); }
+  .tabs > a, .more summary { flex-direction: column; gap: 3px; padding: 4px 0; font-size: 11px; border-radius: 10px; justify-content: center; }
+  .tabs > a svg, .more summary svg { width: 24px; height: 24px; }
+  .tabs > a[aria-current="page"] { background: none; color: var(--text); }
+  .tabs > a[aria-current="page"] svg { color: var(--accent); }
+  .more { display: flex; justify-content: center; }
+  .more-menu { top: auto; bottom: calc(100% + 10px); right: 6px; }
+  main { padding-bottom: 104px; }
+  .sticky-save { bottom: 76px; }
+  footer { display: none; }
+}
+
+/* Standings: a scoreboard. */
+.standings th { color: var(--muted); font-weight: 600; }
+.standings td { border-color: var(--border); padding: 10px 6px; }
+.standings td.rank { font-family: var(--display); font-size: 1.5rem; font-weight: 700; width: 58px; }
+.standings td.total { font-family: var(--display); font-size: 1.45rem; font-weight: 700; color: #fff; }
+.standings .me { background: linear-gradient(90deg, rgba(255,75,69,.22), rgba(255,75,69,0)); }
+.standings a { color: var(--text); text-decoration: none; font-weight: 600; }
+.standings a:hover { text-decoration: underline; }
+.move-up { color: var(--good); } .move-down { color: var(--danger); }
+/* Columns that may go on a phone. */
+@media (max-width: 480px) { .detail { display: none; } }
+
+/* News first: day winner in green, upsets in red. */
+.day-winner { border-left: 0; background: linear-gradient(135deg, #1b5e3b, #123d29); border-color: #1f6b43; }
+.upset { border-left: 0; background: linear-gradient(135deg, #7a1e22, #4a1216); border-color: #8a2a2e; }
+.day-winner strong, .upset strong { font-family: var(--display); font-size: 1.15rem; letter-spacing: .01em; }
+.upset .muted { color: #f3c9c9; }
+
+/* Good news is green, choices are red. */
+fieldset.category.complete legend, fieldset.category.complete .counter, .checklist .done::before, .badge.open { color: var(--good); }
+.badge.open { border-color: var(--good); }
+.winner-choice label:has(input:checked) { border-color: var(--accent); background: rgba(255,75,69,.14); }
+fieldset.match.has-joker { border-color: var(--accent); }
+.sticky-save { background: rgba(18,26,48,.97); border-color: var(--border); }
+.notice { background: var(--notice); }
+.round-tabs a.active { background: var(--accent); border-color: var(--accent); color: #fff; }

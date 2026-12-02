@@ -27,6 +27,24 @@ use crate::state::AppState;
 
 const CSS: &str = include_str!("../../static/dartpijl.css");
 
+/// Barlow Condensed (SIL Open Font License, see static/fonts/OFL.txt),
+/// shipped inside the binary so no external font service is needed.
+const FONTS: &[(&str, &[u8])] = &[
+    (
+        "barlow-condensed-latin-600-normal.woff2",
+        include_bytes!("../../static/fonts/barlow-condensed-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-latin-700-normal.woff2",
+        include_bytes!("../../static/fonts/barlow-condensed-latin-700-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-latin-800-normal.woff2",
+        include_bytes!("../../static/fonts/barlow-condensed-latin-800-normal.woff2"),
+    ),
+];
+const FONT_LICENSE: &str = include_str!("../../static/fonts/OFL.txt");
+
 pub fn router(state: AppState) -> Router {
     // Only the POSTs of login and registration are limited, per client IP:
     // a burst of 10, then one attempt every 3 seconds. Colleagues behind one
@@ -109,6 +127,7 @@ pub fn router(state: AppState) -> Router {
         .route("/schema", get(pool::bracket))
         .route("/healthz", get(healthz))
         .route("/static/dartpijl.css", get(stylesheet))
+        .route("/static/fonts/{file}", get(font))
         .route("/logout", post(account::logout))
         .merge(auth_routes)
         .nest("/admin", admin_routes)
@@ -157,6 +176,27 @@ async fn stylesheet() -> Response {
         CSS,
     )
         .into_response()
+}
+
+async fn font(axum::extract::Path(file): axum::extract::Path<String>) -> Response {
+    if file == "OFL.txt" {
+        return (
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            FONT_LICENSE,
+        )
+            .into_response();
+    }
+    match FONTS.iter().find(|(name, _)| *name == file) {
+        Some((_, bytes)) => (
+            [
+                (header::CONTENT_TYPE, "font/woff2"),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            *bytes,
+        )
+            .into_response(),
+        None => AppError::NotFound.into_response(),
+    }
 }
 
 /// `2.0` → `2`, `1.25` → `1,25` (Dutch decimal comma).

@@ -17,14 +17,14 @@
   <h2>Team</h2>
   {% if team.is_empty() %}<p class="muted">Geen team ingediend.</p>{% else %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Speler</th><th>Cat.</th><th>Gewonnen</th><th class="num">Punten</th></tr></thead>
+    <thead><tr><th>Speler</th><th class="detail">Cat.</th><th class="detail">Gewonnen</th><th class="num">Punten</th></tr></thead>
     <tbody>
     {% for r in team %}
       <tr{% if r.out %} class="muted"{% endif %}>
         <td>{{ r.name }}{% if r.captain %} <strong title="Aanvoerder">(C)</strong>{% endif %}{% if r.shared %} <span class="badge" title="Ook in jouw team">ook jij</span>{% endif %}
           <br><span class="small">{{ r.status }}</span></td>
-        <td>{{ r.category }}</td>
-        <td class="small wrap">{{ r.rounds }}</td>
+        <td class="detail">{{ r.category }}</td>
+        <td class="small wrap detail">{{ r.rounds }}</td>
         <td class="num">{{ r.points }}</td>
       </tr>
     {% endfor %}

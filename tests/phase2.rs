@@ -140,7 +140,11 @@ async fn full_round_trip() {
 
     let home = send(&s.t.app, get("/", &anna.cookies)).await;
     assert!(home.body.contains("Na 1 van 127 partijen"), "{}", home.body);
-    assert!(home.body.contains("<strong>25</strong>"));
+    assert!(
+        home.body.contains("class=\"num total\">25<"),
+        "{}",
+        home.body
+    );
 
     // The match is locked for predictions now.
     let form = format!("csrf={}&m{m1}=1&w{m1}={p2}", anna.csrf);
