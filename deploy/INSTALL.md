@@ -1,4 +1,4 @@
-# Installing Oche in a Debian 12 LXC
+# Installing Dartpijl in a Debian 12 LXC
 
 Target: Proxmox VE, unprivileged Debian 12 LXC (1 vCPU, 512 MB RAM, 4 GB disk).
 Participants come in through the reverse proxy (Pangolin or Caddy) over HTTPS;
@@ -8,19 +8,19 @@ the admin area is only reachable over Tailscale.
  participants ──internet──► Pangolin (VPS: domain, TLS) ──tunnel──► Newt (in the LXC)
                                                                      │
                                                                      ▼
-                                                    127.0.0.1:8080  oche serve  (public; /admin → 404)
+                                                    127.0.0.1:8080  dartpijl serve  (public; /admin → 404)
                                                                      │
  admin (phone/laptop) ──tailnet──► tailscale serve :443 (HTTPS) ──► 127.0.0.1:8081  (admin listener)
                                                                      │
-                                                     /var/lib/oche/oche.db
-     every hour   oche ──VACUUM INTO──► /var/lib/oche/backup/oche-YYYYMMDD-HHMMSS.db (newest 48)
-     every night  oche-restore-test.timer ──► newest snapshot restored into a scratch copy
+                                                     /var/lib/dartpijl/dartpijl.db
+     every hour   dartpijl ──VACUUM INTO──► /var/lib/dartpijl/backup/dartpijl-YYYYMMDD-HHMMSS.db (newest 48)
+     every night  dartpijl-restore-test.timer ──► newest snapshot restored into a scratch copy
      every day    Proxmox Backup Server snapshot of the whole LXC
 ```
 
 Why two listeners: the session cookie is `Secure`, so logging in needs HTTPS.
 `tailscale serve` gives HTTPS on the tailnet but connects from `127.0.0.1`, so
-Oche cannot tell admins from proxied participants by address alone. Everything
+Dartpijl cannot tell admins from proxied participants by address alone. Everything
 on the admin port (loopback only) counts as the admin network; on the public
 port `/admin` is a 404 for every outside address. `is_admin` is required on both.
 
@@ -41,12 +41,12 @@ important:
    download is verified against its `.sha256`.
 3. **Access:**
    - **A** the proxy (or Pangolin Newt) runs on this machine (recommended):
-     Oche listens on `127.0.0.1:8080` and trusts only `127.0.0.1`.
-   - **B** the proxy runs elsewhere: Oche listens on this machine's LAN address
+     Dartpijl listens on `127.0.0.1:8080` and trusts only `127.0.0.1`.
+   - **B** the proxy runs elsewhere: Dartpijl listens on this machine's LAN address
      and trusts only that proxy's address.
    - The admin port (default `127.0.0.1:8081`) and the public URL used in
      invite links (e.g. `https://poule.example.nl`).
-4. **Install:** the `oche` user, folders, binary, systemd units and the config.
+4. **Install:** the `dartpijl` user, folders, binary, systemd units and the config.
    An existing config is never overwritten.
 5. **First admin:** an admin invite link (valid 7 days) is printed at the end.
 6. **Start:** the service, the nightly restore test, a health check and a
@@ -61,20 +61,20 @@ version and offers the newer releases with their notes. It then:
 2. runs a restore test of that backup with the **new** binary (live data untouched)
 3. installs the new version and restarts
 4. checks `/healthz`; if the new version doesn't come up it puts back the
-   previous binary (`/usr/local/bin/oche.vorige`) and the backup from step 1
+   previous binary (`/usr/local/bin/dartpijl.vorige`) and the backup from step 1
 
 | Option | |
 | --- | --- |
 | `--version v0.1.2` | install or update to this release (an older one too) |
 | `--list` | show the releases |
 | `--update` | update to the newest release without the menu |
-| `--yes` | no questions, defaults only (proxy on this machine, ports 8080/8081, `OCHE_PUBLIC_URL`). Tailscale is never installed this way |
+| `--yes` | no questions, defaults only (proxy on this machine, ports 8080/8081, `DARTPIJL_PUBLIC_URL`). Tailscale is never installed this way |
 | `--uninstall` | remove the program and services; data, backups and config stay |
 | `--uninstall --purge` | also remove all data, backups, config and the user. Asks twice, can't be undone |
 | `--archive file.tar.gz` | use a downloaded package instead of GitHub |
 
 Options go after `bash -s --`, e.g. `curl … | sudo bash -s -- --version v0.1.1`.
-Everything is logged to `/var/log/oche-install.log`.
+Everything is logged to `/var/log/dartpijl-install.log`.
 
 ## 1. Create the LXC (on the Proxmox host)
 
@@ -84,7 +84,7 @@ pveam available | grep debian-12          # pick the current template name
 pveam download local debian-12-standard_12.12-1_amd64.tar.zst
 
 pct create 130 local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst \
-  --hostname oche --unprivileged 1 --features nesting=1 \
+  --hostname dartpijl --unprivileged 1 --features nesting=1 \
   --cores 1 --memory 512 --swap 512 --rootfs local-lvm:4 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp --onboot 1 --timezone Europe/Amsterdam
 ```
@@ -114,16 +114,16 @@ The installer does this for you; by hand:
 
 ```sh
 curl -fsSL https://tailscale.com/install.sh | sh
-tailscale up --hostname oche
-tailscale serve --bg 8081        # https://oche.<tailnet>.ts.net → 127.0.0.1:8081
+tailscale up --hostname dartpijl
+tailscale serve --bg 8081        # https://dartpijl.<tailnet>.ts.net → 127.0.0.1:8081
 tailscale serve status
 ```
 
 In the Tailscale admin console enable **MagicDNS** and **HTTPS certificates**.
 Optionally restrict the node with an ACL so only your own devices (and those of
-co-admins) can reach `oche:443`.
+co-admins) can reach `dartpijl:443`.
 
-Admins open `https://oche.<tailnet>.ts.net/admin`. This is a different host
+Admins open `https://dartpijl.<tailnet>.ts.net/admin`. This is a different host
 than the public URL, so you log in once more there (separate cookie).
 
 ## 3. Public access
@@ -131,21 +131,21 @@ than the public URL, so you log in once more there (separate cookie).
 ### 3a. Pangolin with Newt in the LXC (recommended)
 
 1. In Pangolin, create a **site** for the LXC (type *Newt*) and run the install
-   command it shows **inside the Oche LXC**. Check that the site is online. The
+   command it shows **inside the Dartpijl LXC**. Check that the site is online. The
    Newt secret stays on the LXC, never in git.
 2. Create a public **HTTP resource**, e.g. `poule.example.nl`, on that site, with
    one target: `http`, `127.0.0.1`, port `8080`. Keep the Host header as is.
 3. **Authentication:** turn Pangolin SSO **off** for this resource.
-   Participants have no Pangolin account; Oche has its own invite-only login
+   Participants have no Pangolin account; Dartpijl has its own invite-only login
    with rate limiting.
-4. **Rules:** add a rule *Path* `/admin*` → **Block**. Oche already answers 404
+4. **Rules:** add a rule *Path* `/admin*` → **Block**. Dartpijl already answers 404
    there for outside addresses; this keeps it out of the proxy entirely.
 5. Config stays as the installer wrote it: `bind = "127.0.0.1:8080"`,
    `trusted_proxies = ["127.0.0.1/32"]`, `cookie_secure = true`.
 
 ### 3b. Caddy on another machine
 
-Install with option **B** (Oche listens on the LXC address, trusts only the
+Install with option **B** (Dartpijl listens on the LXC address, trusts only the
 Caddy host). Caddyfile:
 
 ```
@@ -174,9 +174,9 @@ From your laptop on the tailnet:
 
 | Check | Expected |
 | --- | --- |
-| `https://oche.<tailnet>.ts.net/admin` | redirect to login, after login the *Beheer* page |
-| `systemctl list-timers oche*` | `oche-restore-test.timer` scheduled |
-| `ls /var/lib/oche/backup` | at least one `oche-*.db` |
+| `https://dartpijl.<tailnet>.ts.net/admin` | redirect to login, after login the *Beheer* page |
+| `systemctl list-timers dartpijl*` | `dartpijl-restore-test.timer` scheduled |
+| `ls /var/lib/dartpijl/backup` | at least one `dartpijl-*.db` |
 
 Rate limiting is per real client IP. Ten wrong passwords from your phone
 must not block a login from your laptop on another network; if they do, the
@@ -185,7 +185,7 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
 ## 5. First admin, tournament and invites
 
 1. Open the admin invite link the installer printed (or make a new one:
-   `runuser -u oche -- oche --config /etc/oche/oche.toml invite --admin`).
+   `runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml invite --admin`).
    Create your account, then log in on the `ts.net` address too.
 2. *Beheer → Toernooi*: check name, first match and deadline (Dutch time).
 3. *Beheer → Loting importeren*: paste the draw CSV, then check the categories
@@ -195,30 +195,30 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
 
 ## 6. Backups and restore
 
-- **Hourly:** Oche writes `VACUUM INTO` snapshots to `/var/lib/oche/backup`
+- **Hourly:** Dartpijl writes `VACUUM INTO` snapshots to `/var/lib/dartpijl/backup`
   (newest 48 kept; `backup_dir`/`backup_keep` in the config).
-  `runuser -u oche -- oche --config /etc/oche/oche.toml backup` makes one now.
-- **Nightly:** `oche-restore-test.timer` restores the newest snapshot into a
+  `runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml backup` makes one now.
+- **Nightly:** `dartpijl-restore-test.timer` restores the newest snapshot into a
   scratch copy, applies migrations, checks integrity and recomputes the
-  standings. Result: `journalctl -u oche-restore-test -n 5`.
+  standings. Result: `journalctl -u dartpijl-restore-test -n 5`.
 - **Daily:** the PBS snapshot of the whole LXC.
 
 Restore one snapshot (keeps the current database aside):
 
 ```sh
-ls /var/lib/oche/backup/
-/usr/local/lib/oche/restore.sh /var/lib/oche/backup/oche-20261215-180000.db
+ls /var/lib/dartpijl/backup/
+/usr/local/lib/dartpijl/restore.sh /var/lib/dartpijl/backup/dartpijl-20261215-180000.db
 ```
 
 Restore test of the PBS backup (do this once before 11 December): restore the
 latest backup to a **new** container id, start it without network and check
-that Oche starts and the data is there.
+that Dartpijl starts and the data is there.
 
 ```sh
 pct restore 931 <pbs-storage>:backup/ct/130/<timestamp> --storage local-lvm --unique 1
 pct set 931 --net0 name=eth0,bridge=vmbr0,link_down=1
-pct start 931 && pct exec 931 -- systemctl is-active oche
-pct exec 931 -- runuser -u oche -- oche --config /etc/oche/oche.toml restore-test
+pct start 931 && pct exec 931 -- systemctl is-active dartpijl
+pct exec 931 -- runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml restore-test
 pct stop 931 && pct destroy 931
 ```
 
@@ -228,16 +228,16 @@ Normally: run `install.sh` again (see above). Rolling back after a successful
 update that later turns out wrong:
 
 ```sh
-systemctl stop oche
-install -m 0755 /usr/local/bin/oche.vorige /usr/local/bin/oche
-/usr/local/lib/oche/restore.sh /var/lib/oche/backup/<snapshot from before the update>
+systemctl stop dartpijl
+install -m 0755 /usr/local/bin/dartpijl.vorige /usr/local/bin/dartpijl
+/usr/local/lib/dartpijl/restore.sh /var/lib/dartpijl/backup/<snapshot from before the update>
 ```
 
 An older binary refuses to start on a database migrated by a newer one, so a
 rollback always needs a snapshot from before the update.
 
 During the tournament a hotfix without a release is possible from a machine
-with Docker: `deploy/deploy.sh root@oche` (backup, restore test, swap, restart).
+with Docker: `deploy/deploy.sh root@dartpijl` (backup, restore test, swap, restart).
 
 ## 8. Timeline
 
@@ -245,18 +245,18 @@ with Docker: `deploy/deploy.sh root@oche` (backup, restore test, swap, restart).
 | --- | --- |
 | before Sun 6 Dec | LXC, Tailscale, proxy and checks (§1–4); tournament and draw (§5) |
 | Sun 6 Dec | invites out |
-| before Thu 10 Dec | PBS restore test (§6); dress rehearsal on a scratch database: `oche --db /tmp/sim.db simulate` |
+| before Thu 10 Dec | PBS restore test (§6); dress rehearsal on a scratch database: `dartpijl --db /tmp/sim.db simulate` |
 | Thu 10 Dec | code freeze: last release before the tournament |
 | Fri 11 Dec | teams and pre-tournament bonus questions lock at the deadline |
-| during | results via `https://oche.<tailnet>.ts.net/admin/uitslagen` after every session |
+| during | results via `https://dartpijl.<tailnet>.ts.net/admin/uitslagen` after every session |
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Service won't start | `journalctl -u oche -n 50`. Config readable by group `oche` (`ls -l /etc/oche/oche.toml`: `root oche 640`), `admin_bind` on loopback and different from `bind`. |
+| Service won't start | `journalctl -u dartpijl -n 50`. Config readable by group `dartpijl` (`ls -l /etc/dartpijl/dartpijl.toml`: `root dartpijl 640`), `admin_bind` on loopback and different from `bind`. |
 | "Formulier verlopen" on every form | Clear the cookies for the site and make sure you use `https://`. |
 | Login works but you're logged out at once | You're on plain `http://`; the cookie is `Secure`. Use the proxy URL or the `ts.net` URL. |
 | `/admin` is 404 on the `ts.net` address | `tailscale serve status` must point at the **admin** port (8081), not 8080. |
 | "Te veel pogingen" for everyone | The proxy doesn't send `X-Forwarded-For`, or `trusted_proxies` doesn't match the proxy's address. |
-| Restore test fails | `journalctl -u oche-restore-test -n 50`; check disk space with `df -h /var/lib/oche`. |
+| Restore test fails | `journalctl -u dartpijl-restore-test -n 50`; check disk space with `df -h /var/lib/dartpijl`. |

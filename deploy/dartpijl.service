@@ -1,17 +1,17 @@
 [Unit]
-Description=Oche (WK Darts Poule)
-Documentation=file:///usr/local/share/doc/oche/INSTALL.md
+Description=Dartpijl (WK Darts Poule)
+Documentation=file:///usr/local/share/doc/dartpijl/INSTALL.md
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=oche
-Group=oche
-ExecStart=/usr/local/bin/oche --config /etc/oche/oche.toml serve
+User=dartpijl
+Group=dartpijl
+ExecStart=/usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml serve
 Restart=on-failure
 RestartSec=5s
-Environment=RUST_LOG=oche=info,tower_http=info
+Environment=RUST_LOG=dartpijl=info,tower_http=info
 UMask=0027
 
 # Hardening
@@ -28,8 +28,8 @@ RestrictNamespaces=yes
 LockPersonality=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 CapabilityBoundingSet=
-ReadWritePaths=/var/lib/oche
-ReadOnlyPaths=/etc/oche
+ReadWritePaths=/var/lib/dartpijl
+ReadOnlyPaths=/etc/dartpijl
 MemoryMax=300M
 
 [Install]

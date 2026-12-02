@@ -1,4 +1,4 @@
-//! Dress rehearsal (`oche simulate`): fill an empty database with a complete
+//! Dress rehearsal (`dartpijl simulate`): fill an empty database with a complete
 //! simulated tournament through the real code paths, cross-check the points
 //! with independent SQL and write a report (Dutch, for the admin) that
 //! breaks down the points of two participants line by line.
@@ -179,7 +179,7 @@ pub async fn run(db: &SqlitePool, options: &Options) -> anyhow::Result<Summary> 
     // Admin (log in through the printed invite) and the tournament.
     let admin_id = sqlx::query_scalar!(
         r#"INSERT INTO users (name, email, password_hash, is_admin, created_at)
-           VALUES ('Simulatie', 'simulatie@oche.invalid', '!', TRUE, ?) RETURNING id AS "id!""#,
+           VALUES ('Simulatie', 'simulatie@dartpijl.invalid', '!', TRUE, ?) RETURNING id AS "id!""#,
         ts
     )
     .fetch_one(db)
@@ -233,7 +233,7 @@ pub async fn run(db: &SqlitePool, options: &Options) -> anyhow::Result<Summary> 
             FIRST_NAMES[i % FIRST_NAMES.len()],
             i / FIRST_NAMES.len() + 1
         );
-        let email = format!("deelnemer{:02}@oche.invalid", i + 1);
+        let email = format!("deelnemer{:02}@dartpijl.invalid", i + 1);
         // Submission times one minute apart, so the tiebreak is defined.
         let submitted = start - 86_400 + i64::try_from(i).unwrap_or(0) * 60;
         let user_id = sqlx::query_scalar!(

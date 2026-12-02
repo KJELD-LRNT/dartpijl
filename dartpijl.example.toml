@@ -1,7 +1,7 @@
-# Oche configuration. Copy to /etc/oche/oche.toml and adjust.
+# Dartpijl configuration. Copy to /etc/dartpijl/dartpijl.toml and adjust.
 
 # SQLite database file (created if missing).
-database_path = "/var/lib/oche/oche.db"
+database_path = "/var/lib/dartpijl/dartpijl.db"
 
 # Public listener. Loopback when the proxy (Pangolin Newt, Caddy) runs on this
 # machine; otherwise this machine's LAN address. TLS terminates at the proxy.
@@ -13,7 +13,7 @@ bind = "127.0.0.1:8080"
 # admin_bind = "127.0.0.1:8081"
 
 # Public base URL, used to build invite links.
-public_url = "https://oche.example.nl"
+public_url = "https://dartpijl.example.nl"
 
 # Reverse proxies whose X-Forwarded-For header is trusted: 127.0.0.1 when the
 # proxy runs on this machine, otherwise only the proxy's own address.
@@ -29,5 +29,5 @@ cookie_secure = true
 session_days = 30
 
 # Hourly VACUUM INTO snapshots (default: backup/ next to the database).
-backup_dir = "/var/lib/oche/backup"
+backup_dir = "/var/lib/dartpijl/backup"
 backup_keep = 48

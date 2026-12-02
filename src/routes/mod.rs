@@ -25,7 +25,7 @@ use crate::error::AppError;
 use crate::net::{ClientIpKeyExtractor, require_admin_network};
 use crate::state::AppState;
 
-const CSS: &str = include_str!("../../static/oche.css");
+const CSS: &str = include_str!("../../static/dartpijl.css");
 
 pub fn router(state: AppState) -> Router {
     // Only the POSTs of login and registration are limited, per client IP:
@@ -108,7 +108,7 @@ pub fn router(state: AppState) -> Router {
         .route("/deelnemer/{id}", get(pool::participant))
         .route("/schema", get(pool::bracket))
         .route("/healthz", get(healthz))
-        .route("/static/oche.css", get(stylesheet))
+        .route("/static/dartpijl.css", get(stylesheet))
         .route("/logout", post(account::logout))
         .merge(auth_routes)
         .nest("/admin", admin_routes)

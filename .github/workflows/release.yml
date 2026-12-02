@@ -4,8 +4,8 @@
 # v0.1.0`) or by hand from the Actions tab. Builds inside rust:1-bookworm, so
 # the binary links against Debian 12's glibc (2.36) and runs on the LXC, runs
 # the tests, and publishes a GitHub Release with:
-#   oche-<version>-x86_64-debian12.tar.gz          binary + deploy/ files
-#   oche-<version>-x86_64-debian12.tar.gz.sha256
+#   dartpijl-<version>-x86_64-debian12.tar.gz          binary + deploy/ files
+#   dartpijl-<version>-x86_64-debian12.tar.gz.sha256
 #   install.sh
 name: Release
 
@@ -49,18 +49,18 @@ jobs:
       - name: Tests
         run: cargo test --locked
       - name: Build
-        run: cargo build --release --locked && strip target/release/oche
+        run: cargo build --release --locked && strip target/release/dartpijl
       - name: Check it runs
-        run: target/release/oche --version
+        run: target/release/dartpijl --version
       - name: Dress rehearsal
-        run: target/release/oche --db /tmp/sim.db simulate --participants 40 --report /tmp/rapport.md
+        run: target/release/dartpijl --db /tmp/sim.db simulate --participants 40 --report /tmp/rapport.md
       - name: Package
         run: |
-          name="oche-${{ steps.v.outputs.tag }}-x86_64-debian12"
+          name="dartpijl-${{ steps.v.outputs.tag }}-x86_64-debian12"
           mkdir -p "dist/$name"
-          cp target/release/oche "dist/$name/"
+          cp target/release/dartpijl "dist/$name/"
           cp -r deploy "dist/$name/deploy"
-          cp oche.example.toml "dist/$name/deploy/"
+          cp dartpijl.example.toml "dist/$name/deploy/"
           cp install.sh dist/install.sh
           cd dist
           tar czf "$name.tar.gz" "$name"
@@ -69,15 +69,15 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.v.outputs.tag }}
-          name: Oche ${{ steps.v.outputs.tag }}
+          name: Dartpijl ${{ steps.v.outputs.tag }}
           files: |
             dist/*.tar.gz
             dist/*.tar.gz.sha256
             dist/install.sh
           body: |
-            Debian 12 (x86_64) build of Oche ${{ steps.v.outputs.tag }}, for the LXC described in `deploy/INSTALL.md`.
+            Debian 12 (x86_64) build of Dartpijl ${{ steps.v.outputs.tag }}, for the LXC described in `deploy/INSTALL.md`.
 
-            The archive holds the `oche` binary and the `deploy/` files (systemd units, restore script, example config). Check it with `sha256sum -c` before installing.
+            The archive holds the `dartpijl` binary and the `deploy/` files (systemd units, restore script, example config). Check it with `sha256sum -c` before installing.
 
             **Install or update** on Debian 12 or newer (x86-64):
 

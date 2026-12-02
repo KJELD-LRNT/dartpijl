@@ -66,7 +66,7 @@ async fn invite_register_logout_login() {
     )
     .await;
     assert_eq!(right.status, StatusCode::SEE_OTHER);
-    assert!(cookie(&right, "oche_session").is_some());
+    assert!(cookie(&right, "dartpijl_session").is_some());
 }
 
 #[tokio::test]
@@ -76,7 +76,7 @@ async fn post_without_csrf_is_rejected() {
         &t.app,
         post(
             "/login",
-            "oche_csrf=".to_owned().as_str(),
+            "dartpijl_csrf=".to_owned().as_str(),
             "csrf=&email=a@b.nl&password=x",
         ),
     )
@@ -111,7 +111,7 @@ async fn admin_via_tailscale_can_create_invites() {
     );
     let created = send(&t.app, post("/admin/invites", &cookies, &form)).await;
     assert_eq!(created.status, StatusCode::OK);
-    assert!(created.body.contains("http://oche.test/invite/"));
+    assert!(created.body.contains("http://dartpijl.test/invite/"));
 }
 
 #[tokio::test]
@@ -166,7 +166,7 @@ async fn team_picks_trigger_limits_two_per_category() {
 async fn login_posts_are_rate_limited() {
     let t = test_app("203.0.113.1:5000").await;
     let csrf = "a".repeat(64);
-    let cookie = format!("oche_csrf={csrf}");
+    let cookie = format!("dartpijl_csrf={csrf}");
     let form = format!("csrf={csrf}&email=a@b.nl&password=x");
     // Argon2 is slow in debug builds, so a slot may refill during the loop;
     // allow a little slack beyond the burst of 10.
@@ -198,7 +198,7 @@ async fn admin_listener_counts_as_admin_network() {
     let admin_app = t
         .app
         .clone()
-        .layer(axum::Extension(oche::net::AdminListener));
+        .layer(axum::Extension(dartpijl::net::AdminListener));
     let reply = send(&admin_app, get("/admin", &cookies)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }

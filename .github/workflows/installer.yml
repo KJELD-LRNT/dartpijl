@@ -5,10 +5,10 @@ name: Installer
 
 on:
   pull_request:
-    paths: [install.sh, deploy/**, oche.example.toml, .github/workflows/installer.yml]
+    paths: [install.sh, deploy/**, dartpijl.example.toml, .github/workflows/installer.yml]
   push:
     branches: [main]
-    paths: [install.sh, deploy/**, oche.example.toml, .github/workflows/installer.yml]
+    paths: [install.sh, deploy/**, dartpijl.example.toml, .github/workflows/installer.yml]
   workflow_dispatch:
 
 permissions:
@@ -29,15 +29,15 @@ jobs:
       SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@v4
-      - run: cargo build --release --locked && strip target/release/oche
+      - run: cargo build --release --locked && strip target/release/dartpijl
       - name: Package (as the release does)
         run: |
           v="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
-          name="oche-$v-x86_64-debian12"
+          name="dartpijl-$v-x86_64-debian12"
           mkdir -p "dist/$name"
-          cp target/release/oche "dist/$name/"
+          cp target/release/dartpijl "dist/$name/"
           cp -r deploy "dist/$name/deploy"
-          cp oche.example.toml "dist/$name/deploy/"
+          cp dartpijl.example.toml "dist/$name/deploy/"
           cd dist && tar czf "$name.tar.gz" "$name" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
           rm -rf "$name"
       - uses: actions/upload-artifact@v4
@@ -54,7 +54,7 @@ jobs:
         debian: ["12", "13"]
     container: debian:${{ matrix.debian }}
     env:
-      OCHE_PUBLIC_URL: https://poule.example.test
+      DARTPIJL_PUBLIC_URL: https://poule.example.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -65,41 +65,41 @@ jobs:
         run: bash install.sh --yes --archive dist/*.tar.gz
       - name: Config, database and first admin invite
         run: |
-          grep -q '^bind = "127.0.0.1:8080"' /etc/oche/oche.toml
-          grep -q '^admin_bind = "127.0.0.1:8081"' /etc/oche/oche.toml
-          grep -q '^public_url = "https://poule.example.test"' /etc/oche/oche.toml
-          grep -q '^trusted_proxies = \["127.0.0.1/32"\]' /etc/oche/oche.toml
-          test "$(stat -c '%U:%G %a' /etc/oche/oche.toml)" = "root:oche 640"
-          test "$(sqlite3 /var/lib/oche/oche.db "SELECT COUNT(*) FROM invites WHERE grants_admin")" = 1
+          grep -q '^bind = "127.0.0.1:8080"' /etc/dartpijl/dartpijl.toml
+          grep -q '^admin_bind = "127.0.0.1:8081"' /etc/dartpijl/dartpijl.toml
+          grep -q '^public_url = "https://poule.example.test"' /etc/dartpijl/dartpijl.toml
+          grep -q '^trusted_proxies = \["127.0.0.1/32"\]' /etc/dartpijl/dartpijl.toml
+          test "$(stat -c '%U:%G %a' /etc/dartpijl/dartpijl.toml)" = "root:dartpijl 640"
+          test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT COUNT(*) FROM invites WHERE grants_admin")" = 1
       - name: It serves, and /admin only on the admin port
         run: |
-          runuser -u oche -- /usr/local/bin/oche --config /etc/oche/oche.toml serve &
+          runuser -u dartpijl -- /usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml serve &
           for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8080/healthz && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/healthz
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/admin)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/admin)" = 303
       - name: Backup and restore test as the service user
         run: |
-          snap="$(runuser -u oche -- /usr/local/bin/oche --config /etc/oche/oche.toml backup)"
+          snap="$(runuser -u dartpijl -- /usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml backup)"
           test -f "$snap"
-          runuser -u oche -- /usr/local/bin/oche --config /etc/oche/oche.toml restore-test | grep -q "Hersteltest geslaagd"
+          runuser -u dartpijl -- /usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml restore-test | grep -q "Hersteltest geslaagd"
       - name: Running it again recognises the version
         run: |
           printf 'n\n' > /tmp/answers
           # prompts go to stderr when the answers come from a file
-          OCHE_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
+          DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
           grep -q "al geïnstalleerd" /tmp/out
       - name: Reinstalling the same version runs the backup and restore test
         run: |
           printf 'j\nj\n' > /tmp/answers
-          OCHE_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
+          DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
           grep -q "Hersteltest geslaagd" /tmp/out
-          test -x /usr/local/bin/oche.vorige
+          test -x /usr/local/bin/dartpijl.vorige
       - name: Uninstall asks twice and keeps data
         run: |
           bash install.sh --uninstall --yes && exit 1 || true
           printf 'j\nverwijderen\n' > /tmp/answers
-          OCHE_TTY=/tmp/answers bash install.sh --uninstall
-          test ! -e /usr/local/bin/oche
-          test -f /var/lib/oche/oche.db
-          test -f /etc/oche/oche.toml
+          DARTPIJL_TTY=/tmp/answers bash install.sh --uninstall
+          test ! -e /usr/local/bin/dartpijl
+          test -f /var/lib/dartpijl/dartpijl.db
+          test -f /etc/dartpijl/dartpijl.toml

@@ -1,5 +1,5 @@
 [package]
-name = "oche"
+name = "dartpijl"
 version = "0.1.0"
 edition = "2024"
 description = "Self-hosted PDC World Darts Championship pool"

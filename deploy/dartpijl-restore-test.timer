@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Oche restore test
+Description=Daily Dartpijl restore test
 
 [Timer]
 OnCalendar=*-*-* 05:17

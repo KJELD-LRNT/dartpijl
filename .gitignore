@@ -2,5 +2,5 @@
 *.db
 *.db-shm
 *.db-wal
-/oche.toml
+/dartpijl.toml
 .env

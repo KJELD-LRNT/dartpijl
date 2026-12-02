@@ -1,4 +1,4 @@
-# Oche
+# Dartpijl
 
 Self-hosted pool for the PDC World Darts Championship 2026/27 (11 December
 2026 – 3 January 2027, Alexandra Palace). Participants pick a darts-manager
@@ -13,8 +13,8 @@ and the results. The interface is Dutch.
 ## Quick start
 
 ```sh
-cat > oche.toml <<'TOML'
-database_path = "oche.db"
+cat > dartpijl.toml <<'TOML'
+database_path = "dartpijl.db"
 bind = "127.0.0.1:8080"
 public_url = "http://127.0.0.1:8080"
 admin_subnets = ["127.0.0.0/8"]
@@ -30,23 +30,23 @@ invite links for participants.
 
 ## Dress rehearsal
 
-`oche simulate` fills an **empty** database with a complete simulated
+`dartpijl simulate` fills an **empty** database with a complete simulated
 tournament (draw, teams, bonus answers, predictions and all 127 results)
 through the normal code paths, recomputes team and prediction points with
 independent SQL, and writes a Dutch report that breaks down the points of two
 participants line by line for checking by hand:
 
 ```sh
-oche --db /tmp/sim.db simulate --participants 20 --seed 2026 --report rapport.md
-oche --db /tmp/sim.db serve   # browse it; the command prints an admin invite link
+dartpijl --db /tmp/sim.db simulate --participants 20 --seed 2026 --report rapport.md
+dartpijl --db /tmp/sim.db serve   # browse it; the command prints an admin invite link
 ```
 
 It refuses to run on a database that already has users or a tournament.
 
 ## Configuration
 
-See [`oche.example.toml`](oche.example.toml). The config path is taken from
-`--config`, then `$OCHE_CONFIG`, then `./oche.toml`.
+See [`dartpijl.example.toml`](dartpijl.example.toml). The config path is taken from
+`--config`, then `$DARTPIJL_CONFIG`, then `./dartpijl.toml`.
 
 ## Install on the LXC
 
@@ -72,8 +72,8 @@ git tag v0.1.0 && git push origin v0.1.0
 | Workflow | Runs on | Checks | Produces |
 | --- | --- | --- | --- |
 | [CI](.github/workflows/ci.yml) | pull requests, pushes to `main` | `cargo fmt`, `clippy -D warnings`, tests, 3 dress rehearsals (engine vs. independent SQL), `cargo audit` | – |
-| [Installer](.github/workflows/installer.yml) | changes to `install.sh`, `deploy/**`, `oche.example.toml` | shellcheck; package built in `rust:1-bookworm`; **matrix Debian 12 and 13**: install with `--yes`, config and admin invite, `/healthz`, `/admin` 404 on the public port and reachable on the admin port, backup + restore test as the service user, rerun recognises the version, reinstall runs backup + restore test, uninstall asks twice and keeps data | – |
-| [Release](.github/workflows/release.yml) | tag `v*` (or by hand for an existing tag) | tag matches `Cargo.toml`, tests, `--version`, dress rehearsal with the release binary | GitHub Release: `oche-vX.Y.Z-x86_64-debian12.tar.gz` (+ `.sha256`) and `install.sh` |
+| [Installer](.github/workflows/installer.yml) | changes to `install.sh`, `deploy/**`, `dartpijl.example.toml` | shellcheck; package built in `rust:1-bookworm`; **matrix Debian 12 and 13**: install with `--yes`, config and admin invite, `/healthz`, `/admin` 404 on the public port and reachable on the admin port, backup + restore test as the service user, rerun recognises the version, reinstall runs backup + restore test, uninstall asks twice and keeps data | – |
+| [Release](.github/workflows/release.yml) | tag `v*` (or by hand for an existing tag) | tag matches `Cargo.toml`, tests, `--version`, dress rehearsal with the release binary | GitHub Release: `dartpijl-vX.Y.Z-x86_64-debian12.tar.gz` (+ `.sha256`) and `install.sh` |
 
 The binary is built on Debian 12 (glibc 2.36), so it runs on Debian 12 and
 newer. `deploy/build.sh` does the same build locally with Docker.
