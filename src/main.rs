@@ -17,6 +17,8 @@ Commands:
   restore-test [--file <f>]  Restore a snapshot (default: the newest) into a
                              scratch copy with this binary and check it. The
                              live database is not opened.
+  sync [--date YYYY-MM-DD]   Fetch results and start times from DataSportsAPI
+                             now (default: today and the coming days)
   invite [options]           Create an invite link and print it
       --admin                The invite grants admin rights
       --uses <n>             Number of registrations allowed (default 1)
@@ -44,6 +46,9 @@ enum Command {
     RestoreTest {
         file: Option<PathBuf>,
     },
+    Sync {
+        date: Option<String>,
+    },
     Simulate {
         participants: usize,
         seed: u64,
@@ -67,6 +72,7 @@ fn parse_args() -> anyhow::Result<Args> {
     let mut seed = 2026;
     let mut report = PathBuf::from("simulatie-rapport.md");
     let mut file = None;
+    let mut date = None;
     let mut invite = NewInvite {
         created_by: None,
         max_uses: 1,
@@ -88,6 +94,7 @@ fn parse_args() -> anyhow::Result<Args> {
                 std::process::exit(0);
             }
             "--file" => file = Some(PathBuf::from(value(&mut args, "--file")?)),
+            "--date" => date = Some(value(&mut args, "--date")?),
             // Accepted for symmetry with kwartje; the newest is the default.
             "--latest" => file = None,
             "--config" => config = Some(PathBuf::from(value(&mut args, "--config")?)),
@@ -99,7 +106,7 @@ fn parse_args() -> anyhow::Result<Args> {
             "--uses" => invite.max_uses = value(&mut args, "--uses")?.parse()?,
             "--days" => invite.valid_days = value(&mut args, "--days")?.parse()?,
             "--note" => invite.note = Some(value(&mut args, "--note")?),
-            "serve" | "migrate" | "backup" | "restore-test" | "simulate" | "invite"
+            "serve" | "migrate" | "backup" | "restore-test" | "simulate" | "sync" | "invite"
                 if command.is_none() =>
             {
                 command = Some(arg)
@@ -112,6 +119,7 @@ fn parse_args() -> anyhow::Result<Args> {
         Some("migrate") => Command::Migrate,
         Some("backup") => Command::Backup,
         Some("restore-test") => Command::RestoreTest { file },
+        Some("sync") => Command::Sync { date },
         Some("simulate") => Command::Simulate {
             participants,
             seed,
@@ -187,6 +195,30 @@ async fn main() -> anyhow::Result<()> {
 
     match args.command {
         Command::RestoreTest { .. } => {}
+        Command::Sync { date } => {
+            let key = config.sync_key().context(
+                "no DataSportsAPI key: set datasportsapi_key or DARTPIJL_DATASPORTSAPI_KEY",
+            )?;
+            let source = dartpijl::sync::HttpSource::new(
+                &config.datasportsapi_url,
+                &key,
+                config.datasportsapi_league,
+            )?;
+            let ts = dartpijl::time_util::now();
+            let summary = match date {
+                None => dartpijl::sync::run_once(&pool, &source, ts, true).await?,
+                Some(date) => {
+                    let t = dartpijl::tournament::current(&pool)
+                        .await?
+                        .context("no tournament")?;
+                    dartpijl::sync::sync_days(&pool, &source, ts, &t, &[(date, false)]).await?
+                }
+            };
+            println!("{summary:?}");
+            if let Some(left) = dartpijl::sync::Source::remaining(&source) {
+                println!("calls left today: {left}");
+            }
+        }
         Command::Migrate => {
             println!("Database is up to date.");
         }

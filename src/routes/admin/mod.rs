@@ -6,6 +6,7 @@ pub mod players;
 pub mod results;
 pub mod scoring;
 pub mod setup;
+pub mod sync;
 
 use askama::Template;
 use axum::Form;

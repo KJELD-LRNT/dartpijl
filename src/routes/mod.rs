@@ -110,6 +110,7 @@ pub fn router(state: AppState) -> Router {
         .route("/bonus/{id}/verwijderen", post(admin::bonus::delete))
         .route("/export", get(admin::export::index))
         .route("/export/{file}", get(admin::export::download))
+        .route("/sync", get(admin::sync::show).post(admin::sync::run))
         .route("/uitslagen", get(admin::results::list))
         .route("/uitslagen/{id}", post(admin::results::save))
         .route_layer(middleware::from_fn_with_state(

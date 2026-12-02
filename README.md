@@ -7,6 +7,8 @@ and the results. The interface is Dutch.
 
 - Single Rust binary (axum, Askama, sqlx/SQLite), no external services.
 - Registration by invite link only; admin area restricted to Tailscale.
+- Optional automatic results, start times and stats from DataSportsAPI
+  (free key); manual entry always works and always wins.
 - Plan and scoring rules: [`docs/opzet.md`](docs/opzet.md).
 - Conventions for contributors: [`CLAUDE.md`](CLAUDE.md).
 

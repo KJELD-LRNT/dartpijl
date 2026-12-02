@@ -193,6 +193,52 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
 4. *Beheer → Uitnodiging maken*: one link for work and one for friends, e.g.
    30 uses, 7 days. Co-admins get a link with *Maakt beheerder*.
 
+## 5b. Automatic results (DataSportsAPI)
+
+With a free [DataSportsAPI](https://datasportsapi.com) key (100 calls a day)
+Dartpijl fills in start times, results and stats (180's, highest finish,
+average) by itself:
+
+1. Create an account on **datasportsapi.com** and a *secret key*
+   (`sk_live_…`).
+2. Add it to `/etc/dartpijl/dartpijl.toml` and restart:
+
+   ```toml
+   datasportsapi_key = "sk_live_..."
+   ```
+
+   ```sh
+   systemctl restart dartpijl
+   ```
+
+3. Link the draw at once instead of waiting for the match days (optional,
+   one call per day):
+
+   ```sh
+   for d in 11 12 13 14 15 16 17 18 19; do
+     runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml sync --date 2026-12-$d
+   done
+   ```
+
+How it works:
+
+- Every 20 minutes between 10:00 and 24:00 UTC today's matches, after
+  midnight until 03:00 yesterday's, and every four hours the next two days
+  (order of play). That stays around 60–80 calls a day.
+- Players are linked by name (also abbreviated names such as "Kist C.").
+- A match the source reports as in progress is locked for predictions at
+  once, also when its start time was not known yet.
+- A finished match is saved with its stats, the winner moves on and the
+  standings are recomputed.
+- **A result you enter yourself is never overwritten.** When the source
+  disagrees you get a message on *Beheer → Automatische uitslagen*.
+- A score that doesn't fit the best-of (e.g. legs instead of sets) is not
+  saved but reported; enter that one by hand.
+- Nine-darters are not in the source: tick them yourself.
+
+The status, the calls left today and every message are on
+*Beheer → Automatische uitslagen*, with a *Nu bijwerken* button.
+
 ## 6. Backups and restore
 
 - **Hourly:** Dartpijl writes `VACUUM INTO` snapshots to `/var/lib/dartpijl/backup`

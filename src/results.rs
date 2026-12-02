@@ -152,9 +152,32 @@ async fn set_next_player(
     Ok(())
 }
 
+/// Who saves a result. An admin's result is never overwritten by the sync.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResultSource {
+    Admin(i64),
+    Sync,
+}
+
+impl ResultSource {
+    fn user_id(self) -> Option<i64> {
+        match self {
+            ResultSource::Admin(id) => Some(id),
+            ResultSource::Sync => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            ResultSource::Admin(_) => "admin",
+            ResultSource::Sync => "sync",
+        }
+    }
+}
+
 async fn audit(
     tx: &mut sqlx::SqliteConnection,
-    admin_id: i64,
+    admin_id: Option<i64>,
     action: &str,
     match_id: i64,
     details: &str,
@@ -178,7 +201,7 @@ async fn audit(
 pub async fn save(
     db: &SqlitePool,
     tournament_id: i64,
-    admin_id: i64,
+    source: ResultSource,
     match_id: i64,
     input: &ResultInput,
 ) -> Result<(), ResultError> {
@@ -194,13 +217,16 @@ pub async fn save(
     validate_stats("Speler 1", &input.stats1).map_err(ResultError::Invalid)?;
     validate_stats("Speler 2", &input.stats2).map_err(ResultError::Invalid)?;
     let winner = if player1_won { p1 } else { p2 };
+    let source_str = source.as_str();
 
     set_next_player(&mut tx, &m, m.winner_id, Some(winner)).await?;
     sqlx::query!(
-        "UPDATE matches SET sets1 = ?, sets2 = ?, winner_id = ?, status = 'finished' WHERE id = ?",
+        "UPDATE matches SET sets1 = ?, sets2 = ?, winner_id = ?, status = 'finished', result_source = ?
+         WHERE id = ?",
         input.sets1,
         input.sets2,
         winner,
+        source_str,
         m.id
     )
     .execute(&mut *tx)
@@ -226,7 +252,11 @@ pub async fn save(
         "{}-{} (was winnaar {:?}), 180's {}/{}",
         input.sets1, input.sets2, m.winner_id, input.stats1.count_180, input.stats2.count_180
     );
-    audit(&mut tx, admin_id, "save_result", m.id, &details).await?;
+    let action = match source {
+        ResultSource::Admin(_) => "save_result",
+        ResultSource::Sync => "sync_result",
+    };
+    audit(&mut tx, source.user_id(), action, m.id, &details).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -242,7 +272,8 @@ pub async fn clear(
     let m = load_match(&mut tx, tournament_id, match_id).await?;
     set_next_player(&mut tx, &m, m.winner_id, None).await?;
     sqlx::query!(
-        "UPDATE matches SET sets1 = NULL, sets2 = NULL, winner_id = NULL, status = 'scheduled' WHERE id = ?",
+        "UPDATE matches SET sets1 = NULL, sets2 = NULL, winner_id = NULL, status = 'scheduled',
+             result_source = NULL WHERE id = ?",
         m.id
     )
     .execute(&mut *tx)
@@ -251,7 +282,7 @@ pub async fn clear(
         .execute(&mut *tx)
         .await?;
     let details = format!("was winnaar {:?}", m.winner_id);
-    audit(&mut tx, admin_id, "clear_result", m.id, &details).await?;
+    audit(&mut tx, Some(admin_id), "clear_result", m.id, &details).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -260,7 +291,7 @@ pub async fn clear(
 pub async fn set_start(
     db: &SqlitePool,
     tournament_id: i64,
-    admin_id: i64,
+    admin_id: Option<i64>,
     match_id: i64,
     start_at: Option<i64>,
 ) -> Result<(), ResultError> {

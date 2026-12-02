@@ -43,6 +43,11 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/results.rs`: result validation and saving; moves the winner into
   `next_match_id` and refuses changes that would break a played next match.
 - `src/predictions.rs`: sessions, locking at `start_at`, joker limits.
+- `src/sync.rs`: automatic results from DataSportsAPI (league 195852). Pure
+  decisions (`decide`, `match_player`, `placeholder_times`, `days_to_fetch`)
+  with tests; the provider behind the `Source` trait (tests use a fake).
+  Never overwrite a result with `result_source = 'admin'`. `sync_log` messages
+  are shown to the admin, so they are Dutch. Mind the free quota (100/day).
 - `src/insights.rs`: upsets, most-picked players and the per-participant
   points breakdown (reuses the scoring functions).
 - Visibility: other people's teams, bonus answers and `/spelers` only after the
