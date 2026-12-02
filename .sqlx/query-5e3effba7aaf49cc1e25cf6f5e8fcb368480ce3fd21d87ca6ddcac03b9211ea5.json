@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT p.name FROM matches m JOIN players p ON p.id = m.winner_id\n         WHERE m.tournament_id = ? AND m.round = 7",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5e3effba7aaf49cc1e25cf6f5e8fcb368480ce3fd21d87ca6ddcac03b9211ea5"
+}

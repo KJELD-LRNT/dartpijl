@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE teams SET submitted_at = ? WHERE user_id = ? AND tournament_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "dc0ab2ed89e1bb228c1c12a44c4e8972508bce1be481e5291983b2e1652bb488"
+}

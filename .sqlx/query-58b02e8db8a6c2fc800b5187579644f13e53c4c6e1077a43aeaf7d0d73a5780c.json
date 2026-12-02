@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.user_id AS \"user_id!\",\n                  SUM(rp.value * cf.value\n                      * CASE WHEN t.captain_id = m.winner_id THEN cm.value ELSE 1 END)\n                      AS \"points!: f64\"\n           FROM teams t\n           JOIN team_picks tp ON tp.team_id = t.id\n           JOIN players p ON p.id = tp.player_id\n           JOIN matches m ON m.winner_id = tp.player_id AND m.status = 'finished'\n           JOIN scoring rp ON rp.tournament_id = t.tournament_id\n                          AND rp.key = 'team.round_points.' || m.round\n           JOIN scoring cf ON cf.tournament_id = t.tournament_id\n                          AND cf.key = 'team.category_factor.' || p.category\n           JOIN scoring cm ON cm.tournament_id = t.tournament_id\n                          AND cm.key = 'team.captain_multiplier.' || m.round\n           WHERE t.tournament_id = ?\n           GROUP BY t.user_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "teams",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "points!: f64",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "58b02e8db8a6c2fc800b5187579644f13e53c4c6e1077a43aeaf7d0d73a5780c"
+}

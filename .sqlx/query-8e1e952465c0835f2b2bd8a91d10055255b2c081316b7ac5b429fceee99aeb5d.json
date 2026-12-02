@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT pr.user_id AS \"user_id!\",\n                  SUM(CASE WHEN pr.winner_id = m.winner_id THEN\n                          (cw.value + CASE WHEN pr.sets_winner = MAX(m.sets1, m.sets2)\n                                            AND pr.sets_loser = MIN(m.sets1, m.sets2)\n                                           THEN es.value ELSE 0 END)\n                          * CASE WHEN pr.joker THEN jm.value ELSE 1 END\n                      ELSE 0 END) AS \"points!: f64\"\n           FROM predictions pr\n           JOIN matches m ON m.id = pr.match_id AND m.status = 'finished'\n           JOIN scoring cw ON cw.tournament_id = m.tournament_id AND cw.key = 'prediction.correct_winner'\n           JOIN scoring es ON es.tournament_id = m.tournament_id AND es.key = 'prediction.exact_score'\n           JOIN scoring jm ON jm.tournament_id = m.tournament_id AND jm.key = 'prediction.joker_multiplier'\n           WHERE m.tournament_id = ?\n           GROUP BY pr.user_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "predictions",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "points!: f64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8e1e952465c0835f2b2bd8a91d10055255b2c081316b7ac5b429fceee99aeb5d"
+}

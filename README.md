@@ -28,6 +28,21 @@ cargo run -- serve
 Open the printed link, create the account, then go to `/admin` to create
 invite links for participants.
 
+## Dress rehearsal
+
+`oche simulate` fills an **empty** database with a complete simulated
+tournament (draw, teams, bonus answers, predictions and all 127 results)
+through the normal code paths, recomputes team and prediction points with
+independent SQL, and writes a Dutch report that breaks down the points of two
+participants line by line for checking by hand:
+
+```sh
+oche --db /tmp/sim.db simulate --participants 20 --seed 2026 --report rapport.md
+oche --db /tmp/sim.db serve   # browse it; the command prints an admin invite link
+```
+
+It refuses to run on a database that already has users or a tournament.
+
 ## Configuration
 
 See [`oche.example.toml`](oche.example.toml). The config path is taken from

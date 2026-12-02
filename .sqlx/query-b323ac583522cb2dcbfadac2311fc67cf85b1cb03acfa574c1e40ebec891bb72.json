@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT player1_id, player2_id FROM matches WHERE tournament_id = ? AND round = 5",
+  "describe": {
+    "columns": [
+      {
+        "name": "player1_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "player1_id"
+          }
+        }
+      },
+      {
+        "name": "player2_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "player2_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "b323ac583522cb2dcbfadac2311fc67cf85b1cb03acfa574c1e40ebec891bb72"
+}

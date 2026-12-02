@@ -17,6 +17,7 @@ pub mod predictions;
 pub mod results;
 pub mod routes;
 pub mod scoring;
+pub mod simulate;
 pub mod standings;
 pub mod state;
 pub mod tasks;

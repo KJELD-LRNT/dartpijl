@@ -41,6 +41,9 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/results.rs`: result validation and saving; moves the winner into
   `next_match_id` and refuses changes that would break a played next match.
 - `src/predictions.rs`: sessions, locking at `start_at`, joker limits.
+- `src/simulate.rs`: `oche simulate`, the dress rehearsal on an empty database,
+  with an independent SQL cross-check of the points. Run it after changing
+  scoring rules.
 - `src/backup.rs`: hourly `VACUUM INTO` snapshots (`oche backup` for a manual one).
 - `src/routes/`: one module per screen; `routes/admin/` for the admin area.
 - Times shown in and entered through the UI are Dutch local time

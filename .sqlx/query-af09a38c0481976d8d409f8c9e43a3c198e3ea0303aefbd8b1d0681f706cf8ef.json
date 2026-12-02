@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE bonus_questions SET correct_answer = ? WHERE tournament_id = ? AND code = 'surprise'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "af09a38c0481976d8d409f8c9e43a3c198e3ea0303aefbd8b1d0681f706cf8ef"
+}

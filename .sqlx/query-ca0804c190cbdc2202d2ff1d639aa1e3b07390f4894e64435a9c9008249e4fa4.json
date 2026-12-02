@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO users (name, email, password_hash, is_admin, created_at)\n           VALUES ('Simulatie', 'simulatie@oche.invalid', '!', TRUE, ?) RETURNING id AS \"id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ca0804c190cbdc2202d2ff1d639aa1e3b07390f4894e64435a9c9008249e4fa4"
+}

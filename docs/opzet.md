@@ -220,7 +220,7 @@ Het plan heeft 9 dagen tot de eerste pijl. De invites gaan uiterlijk zondag 6 de
 
 **Fase 3 – Generale repetitie (do 10 dec)**
 
-- [ ] Dummytoernooi: 127 gesimuleerde uitslagen, klassement handmatig narekenen voor 2 deelnemers
+- [x] Dummytoernooi: 127 gesimuleerde uitslagen, klassement handmatig narekenen voor 2 deelnemers
 - [ ] Restore-test van een back-up naar een test-LXC
 - [ ] Code freeze; fr 11 dec 12:30 GMT gaan de teams op slot
 
