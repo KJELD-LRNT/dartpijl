@@ -55,6 +55,10 @@ jobs:
     container: debian:${{ matrix.debian }}
     env:
       DARTPIJL_PUBLIC_URL: https://poule.example.test
+      DARTPIJL_ADMIN_EMAIL: admin@example.test
+      DARTPIJL_ADMIN_NAME: CI Beheerder
+      DARTPIJL_PASSWORD: ci-wachtwoord-123
+      DARTPIJL_DATASPORTSAPI_KEY: sk_live_ci_placeholder_key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -63,14 +67,16 @@ jobs:
           path: dist
       - name: Install (no questions)
         run: bash install.sh --yes --archive dist/*.tar.gz
-      - name: Config, database and first admin invite
+      - name: Config, database and first admin
         run: |
           grep -q '^bind = "127.0.0.1:8080"' /etc/dartpijl/dartpijl.toml
           grep -q '^admin_bind = "127.0.0.1:8081"' /etc/dartpijl/dartpijl.toml
           grep -q '^public_url = "https://poule.example.test"' /etc/dartpijl/dartpijl.toml
           grep -q '^trusted_proxies = \["127.0.0.1/32"\]' /etc/dartpijl/dartpijl.toml
           test "$(stat -c '%U:%G %a' /etc/dartpijl/dartpijl.toml)" = "root:dartpijl 640"
-          test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT COUNT(*) FROM invites WHERE grants_admin")" = 1
+          grep -q '^datasportsapi_key = "sk_live_ci_placeholder_key"' /etc/dartpijl/dartpijl.toml
+          test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT name || ',' || email || ',' || is_admin FROM users")" = "CI Beheerder,admin@example.test,1"
+          test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT COUNT(*) FROM invites")" = 0
       - name: It serves, and /admin only on the admin port
         run: |
           runuser -u dartpijl -- /usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml serve &
@@ -103,3 +109,29 @@ jobs:
           test ! -e /usr/local/bin/dartpijl
           test -f /var/lib/dartpijl/dartpijl.db
           test -f /etc/dartpijl/dartpijl.toml
+
+  install-interactive:
+    needs: package
+    runs-on: ubuntu-latest
+    container: debian:12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: dist
+      - name: Every question answered from a file
+        run: |
+          # timezone, access, ports, public URL, empty API key, admin name and
+          # e-mail, a too short password, two that differ, a good one, no Tailscale.
+          printf '%s\n' j A 8080 8081 https://poule.example.test "" "Kjeld" kjeld@example.test \
+            kort kort geheim-wachtwoord-1 anders-wachtwoord-2 geheim-wachtwoord-1 geheim-wachtwoord-1 n > /tmp/answers
+          DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
+          grep -q "minimaal 10 tekens" /tmp/out
+          grep -q "komen niet overeen" /tmp/out
+          grep -q "Beheerder kjeld@example.test aangemaakt" /tmp/out
+          grep -q "Automatische uitslagen: uit" /tmp/out
+          ! grep -q '^datasportsapi_key = ' /etc/dartpijl/dartpijl.toml
+          test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT email || ',' || is_admin FROM users")" = "kjeld@example.test,1"
+          # The password never shows up in the log.
+          ! grep -q geheim-wachtwoord-1 /var/log/dartpijl-install.log

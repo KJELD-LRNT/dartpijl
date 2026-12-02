@@ -46,12 +46,16 @@ important:
      and trusts only that proxy's address.
    - The admin port (default `127.0.0.1:8081`) and the public URL used in
      invite links (e.g. `https://poule.example.nl`).
-4. **Install:** the `dartpijl` user, folders, binary, systemd units and the config.
+4. **Automatic results:** paste your DataSportsAPI secret key (`sk_live_…`,
+   hidden while typing). The script checks it with one call and asks again
+   when it is refused; leave it empty to enter results by hand (§5b).
+5. **Install:** the `dartpijl` user, folders, binary, systemd units and the config.
    An existing config is never overwritten.
-5. **First admin:** an admin invite link (valid 7 days) is printed at the end.
-6. **Start:** the service, the nightly restore test, a health check and a
+6. **First admin:** your name, e-mail and password (twice, hidden). The
+   account is created at once; you log in on the Tailscale address.
+7. **Start:** the service, the nightly restore test, a health check and a
    first backup.
-7. **Tailscale:** installs it after you confirm (you need your own account),
+8. **Tailscale:** installs it after you confirm (you need your own account),
    logs in and runs `tailscale serve --bg 8081`.
 
 **Updating:** run the same command again. The script recognises the installed
@@ -68,7 +72,7 @@ version and offers the newer releases with their notes. It then:
 | `--version v0.1.2` | install or update to this release (an older one too) |
 | `--list` | show the releases |
 | `--update` | update to the newest release without the menu |
-| `--yes` | no questions, defaults only (proxy on this machine, ports 8080/8081, `DARTPIJL_PUBLIC_URL`). Tailscale is never installed this way |
+| `--yes` | no questions, defaults only (proxy on this machine, ports 8080/8081). With `sudo -E`: `DARTPIJL_PUBLIC_URL`, the first admin from `DARTPIJL_ADMIN_EMAIL` + `DARTPIJL_PASSWORD` (+ `DARTPIJL_ADMIN_NAME`, otherwise an admin invite link is printed) and `DARTPIJL_DATASPORTSAPI_KEY`. Tailscale is never installed this way |
 | `--uninstall` | remove the program and services; data, backups and config stay |
 | `--uninstall --purge` | also remove all data, backups, config and the user. Asks twice, can't be undone |
 | `--archive file.tar.gz` | use a downloaded package instead of GitHub |
@@ -184,9 +188,9 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
 
 ## 5. First admin, tournament and invites
 
-1. Open the admin invite link the installer printed (or make a new one:
-   `runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml invite --admin`).
-   Create your account, then log in on the `ts.net` address too.
+1. Log in with the account the installer created, on the `ts.net` address.
+   Another admin: `printf '%s\n' 'wachtwoord…' | runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml create-user --name … --email … --admin`,
+   or an admin invite link (`… invite --admin`, or *Uitnodiging maken* with *Maakt beheerder*).
 2. *Beheer → Toernooi*: check name, first match and deadline (Dutch time).
 3. *Beheer → Loting importeren*: paste the draw CSV, then check the categories
    under *Spelers & categorieën*.
@@ -201,7 +205,8 @@ average) by itself:
 
 1. Create an account on **datasportsapi.com** and a *secret key*
    (`sk_live_…`).
-2. Add it to `/etc/dartpijl/dartpijl.toml` and restart:
+2. The installer asks for it (and offers it again on an update when none is
+   set). By hand: add it to `/etc/dartpijl/dartpijl.toml` and restart:
 
    ```toml
    datasportsapi_key = "sk_live_..."

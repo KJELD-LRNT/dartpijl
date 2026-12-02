@@ -76,6 +76,20 @@ ask() {
   log "ask: $q -> $REPLY"
 }
 
+# ask_secret "Question" -> REPLY, without echo (answers files are read as is)
+ask_secret() {
+  local q="$1"
+  have_tty || die "Geen terminal om vragen te stellen. Draai het script interactief, of gebruik --yes."
+  printf '%s: ' "$q" >&4
+  if [ -n "${DARTPIJL_TTY:-}" ]; then
+    IFS= read -r -u 3 REPLY || REPLY=""
+  else
+    IFS= read -rs -u 3 REPLY || REPLY=""
+    printf '\n' >&4
+  fi
+  log "ask: $q -> (verborgen)"
+}
+
 # confirm "Question" y|n (default) -> 0 for yes
 confirm() {
   local q="$1" def="${2:-n}" hint
@@ -107,7 +121,9 @@ Zonder opties: nieuwe installatie, of bijwerken als Dartpijl al geïnstalleerd i
   --archive FILE    een lokaal releasepakket (.tar.gz) gebruiken in plaats van te downloaden
   --yes             geen vragen: standaardkeuzes (proxy op deze machine, poorten 8080/8081)
 
-Zonder vragen het publieke adres zetten: DARTPIJL_PUBLIC_URL=https://… (sudo -E).
+Zonder vragen (sudo -E): DARTPIJL_PUBLIC_URL=https://…, de eerste beheerder met
+DARTPIJL_ADMIN_EMAIL, DARTPIJL_PASSWORD en eventueel DARTPIJL_ADMIN_NAME, en
+automatische uitslagen met DARTPIJL_DATASPORTSAPI_KEY=sk_live_….
 Een andere repo: DARTPIJL_REPO=eigenaar/naam.
   -h, --help        deze hulp
 
@@ -410,6 +426,85 @@ EOF
   fi
 }
 
+# ---------- automatic results ----------
+
+SYNC_API="https://api.datasportsapi.com"
+
+valid_key() { [[ "$1" =~ ^[A-Za-z0-9_-]{10,200}$ ]]; }
+
+# test_key KEY -> prints the HTTP status (000 = no connection). The key goes
+# to curl through a private header file, never on its command line.
+test_key() {
+  local hdr code
+  hdr="$(mktemp)"; chmod 0600 "$hdr"
+  printf 'Authorization: Bearer %s\n' "$1" >"$hdr"
+  code="$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H "@$hdr" "$SYNC_API/v2/leagues?category=1007939" || true)"
+  rm -f "$hdr"
+  printf '%s' "${code:-000}"
+}
+
+# choose_sync -> SYNC_KEY (empty = enter results by hand)
+choose_sync() {
+  SYNC_KEY=""
+  if [ "$ASSUME_YES" = 1 ]; then
+    if [ -n "${DARTPIJL_DATASPORTSAPI_KEY:-}" ]; then
+      valid_key "$DARTPIJL_DATASPORTSAPI_KEY" || die "DARTPIJL_DATASPORTSAPI_KEY bevat ongeldige tekens."
+      SYNC_KEY="$DARTPIJL_DATASPORTSAPI_KEY"
+      ok "Automatische uitslagen aan (sleutel uit DARTPIJL_DATASPORTSAPI_KEY, niet gecontroleerd)"
+    else
+      say "Automatische uitslagen: uit (geen DARTPIJL_DATASPORTSAPI_KEY). Later aan te zetten, zie INSTALL.md §5b."
+    fi
+    return
+  fi
+  cat <<TXT
+
+${B}Automatische uitslagen?${R}
+Met een gratis sleutel van DataSportsAPI (https://datasportsapi.com, 100
+verzoeken per dag) vult Dartpijl zelf speeltijden, uitslagen, 180's, hoogste
+uitgooi en gemiddelde in. Een uitslag die je zelf invoert, gaat altijd voor.
+Maak een account op datasportsapi.com en kopieer daar de ${B}secret key${R}
+(begint met sk_live_). Laat leeg om alles zelf in te voeren.
+
+TXT
+  local tries=0 code
+  while [ $tries -lt 3 ]; do
+    tries=$((tries + 1))
+    ask_secret "DataSportsAPI-sleutel (leeg = zelf invoeren)"
+    REPLY="$(printf '%s' "$REPLY" | tr -d '[:space:]')"
+    if [ -z "$REPLY" ]; then say "Automatische uitslagen: uit. Later aan te zetten, zie INSTALL.md §5b."; return; fi
+    if ! valid_key "$REPLY"; then warn "Dat ziet er niet uit als een sleutel (alleen letters, cijfers, _ en -)."; continue; fi
+    case "$REPLY" in
+      pk_*) warn "Dit is een publieke widgetsleutel (pk_…). Gebruik de secret key (sk_live_…)."; continue ;;
+      sk_*) ;;
+      *) warn "Een secret key van DataSportsAPI begint met sk_live_. Weet je zeker dat dit de goede is?" ;;
+    esac
+    say "Sleutel controleren bij DataSportsAPI (1 verzoek)…"
+    code="$(test_key "$REPLY")"
+    case "$code" in
+      200) SYNC_KEY="$REPLY"; ok "Sleutel werkt; automatische uitslagen aan"; return ;;
+      401|403) warn "DataSportsAPI weigert deze sleutel (HTTP $code)." ;;
+      429) SYNC_KEY="$REPLY"; warn "Limiet van DataSportsAPI bereikt; de sleutel is wel bekend. Automatische uitslagen aan."; return ;;
+      *)
+        warn "Kon de sleutel niet controleren (HTTP $code; geen internet?)."
+        if confirm "Toch deze sleutel gebruiken?" y; then SYNC_KEY="$REPLY"; ok "Automatische uitslagen aan (niet gecontroleerd)"; return; fi ;;
+    esac
+  done
+  warn "Geen werkende sleutel; automatische uitslagen blijven uit. Later aan te zetten, zie INSTALL.md §5b."
+}
+
+has_sync_key() { grep -qE '^datasportsapi_key = "' "$CONFIG"; }
+
+# put SYNC_KEY into an existing config (update path)
+store_sync_key() {
+  if grep -qE '^#? ?datasportsapi_key = ' "$CONFIG"; then
+    sed -i -E "s|^#? ?datasportsapi_key = .*|datasportsapi_key = \"$SYNC_KEY\"|" "$CONFIG"
+  else
+    printf '\n# Automatic results (DataSportsAPI)\ndatasportsapi_key = "%s"\n' "$SYNC_KEY" >>"$CONFIG"
+  fi
+  has_sync_key || die "Sleutel opslaan in $CONFIG mislukt"
+  ok "Sleutel opgeslagen in $CONFIG"
+}
+
 # ---------- install ----------
 
 install_files() {
@@ -440,6 +535,7 @@ write_config() {
       -e "s|^backup_dir = .*|backup_dir = \"$BACKUPS\"|" \
       -e "s|^cookie_secure = .*|cookie_secure = true|" \
       "$PKG/deploy/dartpijl.example.toml" >"$tmp"
+  if [ -n "${SYNC_KEY:-}" ]; then sed -i -E "s|^# datasportsapi_key = .*|datasportsapi_key = \"$SYNC_KEY\"|" "$tmp"; fi
   install -o root -g "$SVC_USER" -m 0640 "$tmp" "$CONFIG"; rm -f "$tmp"
   grep -q "^bind = \"$BIND\"" "$CONFIG" && grep -q "^admin_bind = " "$CONFIG" || die "Configuratie schrijven mislukt"
   ok "Configuratie geschreven: $CONFIG"
@@ -447,13 +543,54 @@ write_config() {
 
 as_svc() { runuser -u "$SVC_USER" -- "$@"; }
 
+# create_admin NAME EMAIL PASSWORD -> 0 on success, else the reason on stdout.
+# The password goes in on stdin, never as an argument.
+create_admin() {
+  local out
+  if out="$(printf '%s\n' "$3" | as_svc "$BIN" --config "$CONFIG" create-user --name "$1" --email "$2" --admin 2>&1 >/dev/null)"; then
+    return 0
+  fi
+  printf '%s' "$out" | sed -n 's/^Error: //p' | head -1
+  return 1
+}
+
 first_admin() {
   as_svc "$BIN" --config "$CONFIG" migrate >>"$LOG" 2>&1 || die "Database aanmaken mislukt (zie $LOG)"
   local n; n="$(sqlite3 "$DB" 'SELECT COUNT(*) FROM users' 2>/dev/null || echo 0)"
   if [ "$n" != 0 ]; then ok "Database bevat al $n deelnemer(s)"; return; fi
+  local why
+  if [ "$ASSUME_YES" = 1 ]; then
+    if [ -n "${DARTPIJL_ADMIN_EMAIL:-}" ] && [ -n "${DARTPIJL_PASSWORD:-}" ]; then
+      why="$(create_admin "${DARTPIJL_ADMIN_NAME:-Beheerder}" "$DARTPIJL_ADMIN_EMAIL" "$DARTPIJL_PASSWORD")" \
+        || die "Beheerder aanmaken mislukt: $why"
+      ADMIN_EMAIL="$DARTPIJL_ADMIN_EMAIL"
+      ok "Beheerder $ADMIN_EMAIL aangemaakt"
+      return
+    fi
+    ADMIN_LINK="$(as_svc "$BIN" --config "$CONFIG" invite --admin --days 7 --note "eerste beheerder" 2>>"$LOG")" \
+      || die "Uitnodiging aanmaken mislukt (zie $LOG)"
+    ok "Uitnodiging voor de eerste beheerder gemaakt (7 dagen geldig)"
+    return
+  fi
+  say "Maak je eigen account aan. Dit wordt de ${B}beheerder${R}: die zet het toernooi klaar, voert de loting in en maakt de uitnodigingen voor de deelnemers."
+  local name email pw pw2 tries=0
+  while :; do ask "Naam (zichtbaar in het klassement)" ""; name="$REPLY"; [ -n "$name" ] && break; warn "Vul een naam in."; done
+  while :; do ask "E-mailadres (om mee in te loggen)" ""; email="$REPLY"; [[ "$email" == ?*@?*.?* ]] && break; warn "Vul een geldig e-mailadres in."; done
+  while [ $tries -lt 3 ]; do
+    tries=$((tries + 1))
+    ask_secret "Wachtwoord (minimaal 10 tekens, wordt niet getoond)"; pw="$REPLY"
+    ask_secret "Herhaal het wachtwoord"; pw2="$REPLY"
+    if [ "$pw" != "$pw2" ]; then warn "De wachtwoorden komen niet overeen."; continue; fi
+    if why="$(create_admin "$name" "$email" "$pw")"; then
+      ADMIN_EMAIL="$email"
+      ok "Beheerder $email aangemaakt"
+      return
+    fi
+    warn "${why:-Account aanmaken mislukt (zie $LOG).}"
+  done
   ADMIN_LINK="$(as_svc "$BIN" --config "$CONFIG" invite --admin --days 7 --note "eerste beheerder" 2>>"$LOG")" \
     || die "Uitnodiging aanmaken mislukt (zie $LOG)"
-  ok "Uitnodiging voor de eerste beheerder gemaakt (7 dagen geldig)"
+  warn "Geen account aangemaakt; je krijgt aan het eind een uitnodigingslink."
 }
 
 health() {
@@ -486,10 +623,10 @@ start_services() {
 }
 
 do_install() {
-  step "1/7 Controles"
+  step "1/8 Controles"
   check_os
   base_packages
-  step "2/7 Release kiezen"
+  step "2/8 Release kiezen"
   if [ -n "$ARCHIVE" ]; then TAG="(lokaal)"; else choose_release; fi
   [ -n "$TAG" ] || die "Geen release gevonden"
   [ -z "$ARCHIVE" ] && show_notes "$TAG"
@@ -500,18 +637,21 @@ do_install() {
       ok "Tijdzone Europe/Amsterdam"
     fi
   fi
-  step "3/7 Toegang"
+  step "3/8 Toegang"
   choose_access
-  step "4/7 Installeren"
+  step "4/8 Automatische uitslagen"
+  choose_sync
+  step "5/8 Installeren"
   install_files
   write_config
-  step "5/7 Database en eerste beheerder"
+  step "6/8 Database en eerste beheerder"
   ADMIN_LINK=""
+  ADMIN_EMAIL=""
   first_admin
-  step "6/7 Starten"
+  step "7/8 Starten"
   start_services
   TS_URL=""
-  step "7/7 Tailscale (beheer)"
+  step "8/8 Tailscale (beheer)"
   setup_tailscale "$ADMIN_PORT"
   summary
 }
@@ -529,6 +669,19 @@ ${GRN}${B}Dartpijl $(installed_version) is geïnstalleerd.${R}
   Bijwerken:       draai dit script opnieuw
   Handleiding:     $DOC/INSTALL.md
 EOF
+  if has_sync_key; then
+    say "  Uitslagen:       automatisch via DataSportsAPI (status: Beheer → Automatische uitslagen)"
+  else
+    say "  Uitslagen:       zelf invoeren (automatisch kan later, zie INSTALL.md §5b)"
+  fi
+  if [ -n "${ADMIN_EMAIL:-}" ]; then
+    cat <<EOF
+
+${B}Beheerder:${R} log in met $ADMIN_EMAIL op ${TS_URL:-https://<naam>.<tailnet>.ts.net}/admin
+Zet daar het toernooi klaar, importeer de loting en maak de uitnodigingen
+voor de deelnemers (Beheer → Uitnodiging maken).
+EOF
+  fi
   if [ -n "${ADMIN_LINK:-}" ]; then
     cat <<EOF
 
@@ -587,6 +740,10 @@ do_update() {
   cp -p "$BIN" "$BIN.vorige"
   install_files
   new_settings
+  if ! has_sync_key && [ "$ASSUME_YES" != 1 ] && confirm "Automatische uitslagen (DataSportsAPI) aanzetten?" n; then
+    choose_sync
+    [ -n "$SYNC_KEY" ] && store_sync_key
+  fi
   if [ "$HAS_SYSTEMD" = 0 ]; then ok "Bijgewerkt naar $NEW_VERSION (start de service zelf)"; return; fi
   systemctl restart dartpijl.service
   if health "$(current_bind)"; then

@@ -26,6 +26,7 @@ pub mod tasks;
 pub mod team;
 pub mod time_util;
 pub mod tournament;
+pub mod users;
 
 pub use routes::router;
 pub use state::AppState;
