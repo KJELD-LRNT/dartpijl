@@ -45,7 +45,7 @@
   <div class="buttons">
     <button type="submit" name="action" value="save">Opslaan</button>
     {% if q.stored.is_some() %}<button type="submit" name="action" value="clear" class="secondary">Wissen</button>{% endif %}
-    {% if q.deletable %}<button type="submit" formaction="/admin/bonus/{{ q.id }}/verwijderen" class="secondary" onclick="return confirm('Vraag en antwoorden verwijderen?')">Vraag verwijderen</button>{% endif %}
+    {% if q.deletable %}<button type="submit" formaction="/admin/bonus/{{ q.id }}/verwijderen" class="secondary" data-confirm="Vraag en antwoorden verwijderen?">Vraag verwijderen</button>{% endif %}
   </div>
 </form>
 {% endfor %}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO login_log (created_at, email, user_id, ip, outcome) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "55fc654cdc72135890aa052fd90d87787279ea8cd99fc18f675cf340eedc32b2"
+}

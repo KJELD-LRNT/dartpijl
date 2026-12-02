@@ -54,33 +54,5 @@
   </div>
   {% endif %}
 </form>
-<script>
-// Progressive enhancement: counters and limits. The server validates anyway.
-(function () {
-  var form = document.getElementById('team-form');
-  if (!form) return;
-  var max = parseInt(form.dataset.perCategory, 10);
-  function update() {
-    var total = 0;
-    form.querySelectorAll('fieldset.category').forEach(function (fs) {
-      var boxes = fs.querySelectorAll('input[name=player]');
-      var checked = fs.querySelectorAll('input[name=player]:checked').length;
-      total += checked;
-      fs.querySelector('.count').textContent = checked;
-      fs.classList.toggle('complete', checked === max);
-      boxes.forEach(function (b) {
-        if (!fs.disabled) b.disabled = !b.checked && checked >= max;
-        var radio = b.closest('li').querySelector('input[name=captain]');
-        if (!fs.disabled) radio.disabled = !b.checked;
-        if (!b.checked) radio.checked = false;
-      });
-    });
-    var label = document.getElementById('team-total');
-    if (label) label.textContent = total + ' / ' + (max * 6) + ' spelers';
-  }
-  form.addEventListener('change', update);
-  update();
-})();
-</script>
 {% endif %}
 {% endblock %}

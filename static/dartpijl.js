@@ -1,0 +1,52 @@
+// Dartpijl: small progressive enhancements. Everything works without it;
+// the server validates every form. Loaded from /static so the
+// Content-Security-Policy can forbid inline scripts.
+(function () {
+  'use strict';
+
+  // Mark the current tab; close the "Meer" menu on an outside tap.
+  var path = location.pathname;
+  document.querySelectorAll('.tabs > a').forEach(function (a) {
+    var href = a.getAttribute('href');
+    if (href === '/' ? path === '/' : path.indexOf(href) === 0) a.setAttribute('aria-current', 'page');
+  });
+  var more = document.querySelector('.more');
+  if (more) document.addEventListener('click', function (e) { if (!more.contains(e.target)) more.open = false; });
+
+  // Buttons that ask first: <button data-confirm="Zeker weten?">.
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-confirm]');
+    if (el && !window.confirm(el.getAttribute('data-confirm'))) e.preventDefault();
+  });
+
+  // Read-only fields that select themselves (invite links).
+  document.querySelectorAll('input[data-select]').forEach(function (input) {
+    input.addEventListener('click', function () { input.select(); });
+  });
+
+  // Team page: counters per category and limits. The server validates anyway.
+  var form = document.getElementById('team-form');
+  if (form) {
+    var max = parseInt(form.dataset.perCategory, 10);
+    var update = function () {
+      var total = 0;
+      form.querySelectorAll('fieldset.category').forEach(function (fs) {
+        var boxes = fs.querySelectorAll('input[name=player]');
+        var checked = fs.querySelectorAll('input[name=player]:checked').length;
+        total += checked;
+        fs.querySelector('.count').textContent = checked;
+        fs.classList.toggle('complete', checked === max);
+        boxes.forEach(function (b) {
+          if (!fs.disabled) b.disabled = !b.checked && checked >= max;
+          var radio = b.closest('li').querySelector('input[name=captain]');
+          if (!fs.disabled) radio.disabled = !b.checked;
+          if (!b.checked) radio.checked = false;
+        });
+      });
+      var label = document.getElementById('team-total');
+      if (label) label.textContent = total + ' / ' + (max * 6) + ' spelers';
+    };
+    form.addEventListener('change', update);
+    update();
+  }
+})();

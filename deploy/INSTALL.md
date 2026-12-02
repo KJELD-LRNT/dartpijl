@@ -141,7 +141,7 @@ than the public URL, so you log in once more there (separate cookie).
    one target: `http`, `127.0.0.1`, port `8080`. Keep the Host header as is.
 3. **Authentication:** turn Pangolin SSO **off** for this resource.
    Participants have no Pangolin account; Dartpijl has its own invite-only login
-   with rate limiting.
+   with rate limiting and lockouts (see 3c).
 4. **Rules:** add a rule *Path* `/admin*` → **Block**. Dartpijl already answers 404
    there for outside addresses; this keeps it out of the proxy entirely.
 5. Config stays as the installer wrote it: `bind = "127.0.0.1:8080"`,
@@ -163,6 +163,36 @@ poule.example.nl {
 Caddy sets `X-Forwarded-For` itself. On the Proxmox host or in the LXC allow
 port 8080 only from the Caddy host (Proxmox firewall on the container, or
 `nftables` in the LXC).
+
+### 3c. Login protection (built in)
+
+Behind a reverse proxy, fail2ban on the LXC would only see the proxy's address,
+so Dartpijl does the job itself, using the real client IP from
+`X-Forwarded-For` (only from `trusted_proxies`):
+
+- 5 failed logins on one account within 15 minutes lock that account for 15 minutes;
+- 20 failed logins from one IP within 15 minutes block that IP for 15 minutes;
+- on top of that, `POST /login` and `POST /invite/…` are rate limited per IP
+  (a burst of 10, then one every 3 seconds).
+
+Every attempt is listed under **Beheer → Inlogpogingen** (kept 30 days). A
+restart (`systemctl restart dartpijl`) lifts every lock at once, for when a
+participant locked themselves out.
+
+Failed logins are also logged to the journal, so a proxy-side fail2ban or
+CrowdSec can act on them:
+
+```
+journalctl -u dartpijl | grep 'failed login'
+# ... WARN dartpijl::routes::account: failed login ip=198.51.100.7 account=piet@example.nl
+```
+
+A fail2ban filter on the LXC, banning in the proxy rather than locally, would
+match `failed login ip=<HOST>`.
+
+Every page also sends a strict Content Security Policy (no inline scripts),
+`X-Frame-Options`/`frame-ancestors 'none'`, a Permissions-Policy and, with
+`cookie_secure = true`, HSTS.
 
 ## 4. Check it
 

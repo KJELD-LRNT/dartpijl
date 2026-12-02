@@ -4,6 +4,7 @@ mod common;
 
 use axum::http::StatusCode;
 use common::*;
+use tower::ServiceExt;
 
 #[tokio::test]
 async fn healthz_is_public() {
@@ -167,12 +168,15 @@ async fn login_posts_are_rate_limited() {
     let t = test_app("203.0.113.1:5000").await;
     let csrf = "a".repeat(64);
     let cookie = format!("dartpijl_csrf={csrf}");
-    let form = format!("csrf={csrf}&email=a@b.nl&password=x");
+    // A different account each time, so the account lock does not kick in.
+    let form = |n: u32| format!("csrf={csrf}&email=a{n}@b.nl&password=x");
     // Argon2 is slow in debug builds, so a slot may refill during the loop;
     // allow a little slack beyond the burst of 10.
     let mut limited_after = None;
     for attempt in 1..=14 {
-        if send(&t.app, post("/login", &cookie, &form)).await.status
+        if send(&t.app, post("/login", &cookie, &form(attempt)))
+            .await
+            .status
             == StatusCode::TOO_MANY_REQUESTS
         {
             limited_after = Some(attempt);
@@ -216,4 +220,71 @@ async fn fonts_are_served_from_the_binary() {
     assert!(license.body.contains("SIL Open Font License"));
     let missing = send(&t.app, get("/static/fonts/../dartpijl.css", "")).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn failed_logins_lock_the_account_and_are_logged() {
+    let t = test_app("100.64.0.7:5000").await;
+    let token = invite(&t.state, true).await;
+    let cookies = register(&t, &token, "admin@example.nl").await;
+    let csrf_cookie = cookies.split("; ").next().expect("csrf");
+    let form = |pw: &str| {
+        format!(
+            "csrf={}&email=admin@example.nl&password={pw}",
+            csrf_value(csrf_cookie)
+        )
+    };
+    for _ in 0..5 {
+        let wrong = send(&t.app, post("/login", csrf_cookie, &form("fout"))).await;
+        assert!(wrong.body.contains("Onbekende combinatie"));
+    }
+    // Locked now, even with the right password.
+    let locked = send(
+        &t.app,
+        post("/login", csrf_cookie, &form("geheim-wachtwoord")),
+    )
+    .await;
+    assert_eq!(locked.status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        locked.body.contains("Te veel mislukte inlogpogingen"),
+        "{}",
+        locked.body
+    );
+    assert!(locked.body.contains("15 minuten"));
+    assert!(cookie(&locked, "dartpijl_session").is_none());
+
+    let logged: Vec<String> = sqlx::query_scalar("SELECT outcome FROM login_log ORDER BY id")
+        .fetch_all(&t.state.db)
+        .await
+        .expect("log");
+    assert_eq!(
+        logged,
+        ["failed", "failed", "failed", "failed", "failed", "blocked"]
+    );
+
+    let page = send(&t.app, get("/admin/inlogpogingen", &cookies)).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("admin@example.nl"));
+    assert!(page.body.contains("geweerd"));
+    assert!(page.body.contains("100.64.0.7"));
+}
+
+#[tokio::test]
+async fn pages_send_security_headers() {
+    let t = test_app("203.0.113.1:5000").await;
+    let response = t
+        .app
+        .clone()
+        .oneshot(get("/login", ""))
+        .await
+        .expect("response");
+    let csp = response
+        .headers()
+        .get("content-security-policy")
+        .and_then(|v| v.to_str().ok())
+        .expect("csp");
+    assert!(csp.contains("script-src 'self'"));
+    assert!(csp.contains("frame-ancestors 'none'"));
+    let js = send(&t.app, get("/static/dartpijl.js", "")).await;
+    assert_eq!(js.status, StatusCode::OK);
 }

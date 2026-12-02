@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Inlogpogingen{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="/admin">← Beheer</a></p>
+  <h1>Inlogpogingen</h1>
+  <p>Na 5 mislukte pogingen op één account gaat dat account 15 minuten op slot. Na 20 mislukte pogingen vanaf één IP-adres wordt dat adres 15 minuten geweerd. Een herstart van de service heft alle blokkades direct op.</p>
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><th>Mislukt, laatste 24 uur</th><td>{{ failed_day }}</td></tr>
+      <tr><th>Geweerd, laatste 24 uur</th><td>{{ blocked_day }}</td></tr>
+    </tbody>
+  </table></div>
+  {% if !top_ips.is_empty() %}
+  <h2>Meeste mislukte pogingen (24 uur)</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>IP-adres</th><th class="num">Pogingen</th></tr></thead>
+    <tbody>
+      {% for r in top_ips %}<tr><td><code>{{ r.ip }}</code></td><td class="num">{{ r.failed }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Laatste 200 pogingen</h2>
+  {% if rows.is_empty() %}<p class="muted">Nog geen inlogpogingen.</p>{% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tijd</th><th>E-mailadres</th><th>IP-adres</th><th>Resultaat</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="small">{{ r.at }}</td>
+        <td>{{ r.email }}{% if let Some(n) = r.name %} <span class="muted small">({{ n }})</span>{% endif %}</td>
+        <td><code>{{ r.ip }}</code></td>
+        <td>{% if r.outcome == "ok" %}<span class="badge open">gelukt</span>{% else if r.outcome == "failed" %}<span class="badge closed">mislukt</span>{% else %}<span class="badge closed">geweerd</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endblock %}

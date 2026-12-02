@@ -37,18 +37,7 @@
   <main>
     {% block content %}{% endblock %}
   </main>
-  <footer>WK Darts 2026/27 · Alexandra Palace</footer>
-  <script>
-  // Mark the current tab; close the "Meer" menu on an outside tap.
-  (function () {
-    var path = location.pathname;
-    document.querySelectorAll('.tabs > a').forEach(function (a) {
-      var href = a.getAttribute('href');
-      if (href === '/' ? path === '/' : path.indexOf(href) === 0) a.setAttribute('aria-current', 'page');
-    });
-    var more = document.querySelector('.more');
-    if (more) document.addEventListener('click', function (e) { if (!more.contains(e.target)) more.open = false; });
-  })();
-  </script>
+  <footer>WK Darts 2026/27 · Alexandra Palace · <a href="https://github.com/KJELD-LRNT/dartpijl">Broncode</a> (AGPL-3.0)</footer>
+  <script src="/static/dartpijl.js" defer></script>
 </body>
 </html>

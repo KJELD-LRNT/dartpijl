@@ -17,6 +17,7 @@
     <a href="/admin/scoring">Puntentelling</a>
     <a href="/admin/uitslagen"><strong>Uitslagen invoeren</strong></a>
     <a href="/admin/sync">Automatische uitslagen</a>
+    <a href="/admin/inlogpogingen">Inlogpogingen</a>
     <a href="/admin/bonus">Bonusvragen</a>
     <a href="/admin/export">Export (CSV)</a>
   </nav>
@@ -27,7 +28,7 @@
   {% if let Some(link) = new_invite_link %}
   <div class="notice" role="status">
     <p><strong>Nieuwe uitnodigingslink</strong> (wordt maar één keer getoond):</p>
-    <input type="text" readonly value="{{ link }}" onclick="this.select()">
+    <input type="text" readonly value="{{ link }}" data-select>
   </div>
   {% endif %}
   <form method="post" action="/admin/invites" class="grid">

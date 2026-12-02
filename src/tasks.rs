@@ -59,6 +59,10 @@ async fn cleanup(state: &AppState) -> anyhow::Result<()> {
     if removed > 0 {
         tracing::debug!(removed, "expired sessions removed");
     }
+    let cutoff = crate::time_util::now() - 30 * 24 * 3600;
+    sqlx::query!("DELETE FROM login_log WHERE created_at < ?", cutoff)
+        .execute(&state.db)
+        .await?;
     Ok(())
 }
 

@@ -3,7 +3,8 @@ name = "dartpijl"
 version = "0.1.0"
 edition = "2024"
 description = "Self-hosted PDC World Darts Championship pool"
-license = "MIT"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/KJELD-LRNT/dartpijl"
 publish = false
 
 [dependencies]

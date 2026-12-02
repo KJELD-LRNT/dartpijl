@@ -26,6 +26,12 @@ use crate::net::{ClientIpKeyExtractor, require_admin_network};
 use crate::state::AppState;
 
 const CSS: &str = include_str!("../../static/dartpijl.css");
+const JS: &str = include_str!("../../static/dartpijl.js");
+
+/// Only our own files; no inline scripts, no frames, forms only to us.
+const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+                   font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; \
+                   base-uri 'none'; object-src 'none'";
 
 /// Barlow Condensed (SIL Open Font License, see static/fonts/OFL.txt),
 /// shipped inside the binary so no external font service is needed.
@@ -46,6 +52,7 @@ const FONTS: &[(&str, &[u8])] = &[
 const FONT_LICENSE: &str = include_str!("../../static/fonts/OFL.txt");
 
 pub fn router(state: AppState) -> Router {
+    let secure = state.config.cookie_secure;
     // Only the POSTs of login and registration are limited, per client IP:
     // a burst of 10, then one attempt every 3 seconds. Colleagues behind one
     // office IP can all still load the pages.
@@ -111,6 +118,7 @@ pub fn router(state: AppState) -> Router {
         .route("/export", get(admin::export::index))
         .route("/export/{file}", get(admin::export::download))
         .route("/sync", get(admin::sync::show).post(admin::sync::run))
+        .route("/inlogpogingen", get(admin::logins::show))
         .route("/uitslagen", get(admin::results::list))
         .route("/uitslagen/{id}", post(admin::results::save))
         .route_layer(middleware::from_fn_with_state(
@@ -118,7 +126,7 @@ pub fn router(state: AppState) -> Router {
             require_admin_network,
         ));
 
-    Router::new()
+    let app = Router::new()
         .route("/", get(home::index))
         .route("/team", get(team::show).post(team::save))
         .route("/bonus", get(bonus::show).post(bonus::save))
@@ -129,6 +137,7 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/static/dartpijl.css", get(stylesheet))
         .route("/static/fonts/{file}", get(font))
+        .route("/static/dartpijl.js", get(script))
         .route("/logout", post(account::logout))
         .merge(auth_routes)
         .nest("/admin", admin_routes)
@@ -150,12 +159,29 @@ pub fn router(state: AppState) -> Router {
             header::REFERRER_POLICY,
             HeaderValue::from_static("same-origin"),
         ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(CSP),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::HeaderName::from_static("permissions-policy"),
+            HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
+        ))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
         .layer(TraceLayer::new_for_http())
-        .with_state(state)
+        .with_state(state);
+    // HSTS only when the site runs behind HTTPS (secure cookies).
+    if secure {
+        app.layer(SetResponseHeaderLayer::if_not_present(
+            header::STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=31536000"),
+        ))
+    } else {
+        app
+    }
 }
 
 async fn healthz(axum::extract::State(state): axum::extract::State<AppState>) -> Response {
@@ -166,6 +192,17 @@ async fn healthz(axum::extract::State(state): axum::extract::State<AppState>) ->
             (StatusCode::SERVICE_UNAVAILABLE, "database unavailable").into_response()
         }
     }
+}
+
+async fn script() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        JS,
+    )
+        .into_response()
 }
 
 async fn stylesheet() -> Response {

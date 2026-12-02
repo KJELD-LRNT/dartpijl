@@ -54,6 +54,35 @@ fn peer_ip<B>(req: &axum::http::Request<B>) -> Option<IpAddr> {
         })
 }
 
+/// Extractor: the real client IP (see [`client_ip`]).
+pub struct ClientIp(pub IpAddr);
+
+impl axum::extract::FromRequestParts<AppState> for ClientIp {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let peer = parts
+            .extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ConnectInfo(addr)| addr.ip())
+            .or_else(|| {
+                parts
+                    .extensions
+                    .get::<MockConnectInfo<SocketAddr>>()
+                    .map(|MockConnectInfo(addr)| addr.ip())
+            })
+            .unwrap_or(IpAddr::from([0, 0, 0, 0]));
+        Ok(Self(client_ip(
+            peer,
+            &parts.headers,
+            &state.config.trusted_proxies,
+        )))
+    }
+}
+
 /// Marks requests that arrived on the admin listener (`admin_bind`), which
 /// only `tailscale serve` (or an SSH tunnel) can reach.
 #[derive(Debug, Clone, Copy)]

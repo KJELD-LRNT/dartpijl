@@ -15,7 +15,11 @@ use crate::auth::{
 use crate::csrf::CsrfToken;
 use crate::error::{AppError, AppResult};
 use crate::invites::{self, RedeemError, Registration};
+use crate::net::ClientIp;
 use crate::state::AppState;
+use crate::time_util;
+use axum::http::StatusCode;
+use std::net::IpAddr;
 
 // ---------------------------------------------------------------------------
 // Login
@@ -53,10 +57,31 @@ pub async fn login(
     State(state): State<AppState>,
     csrf: CsrfToken,
     jar: CookieJar,
+    ClientIp(ip): ClientIp,
     Form(form): Form<LoginForm>,
 ) -> AppResult<Response> {
     csrf.verify(&form.csrf)?;
     let email = form.email.trim();
+    let now = time_util::now();
+    let guard = &state.login_guard;
+
+    if let Err(blocked) = guard.check(email, ip, now) {
+        tracing::warn!(%ip, account = email, "login blocked after too many failures");
+        log_attempt(&state, now, email, None, ip, "blocked").await?;
+        let minutes = blocked.minutes_left(now);
+        let message = format!(
+            "Te veel mislukte inlogpogingen. Probeer het over {minutes} {} opnieuw.",
+            if minutes == 1 { "minuut" } else { "minuten" }
+        );
+        let mut response = render(&LoginPage {
+            user: None,
+            csrf: csrf.value(),
+            email,
+            error: Some(&message),
+        })?;
+        *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+        return Ok(response);
+    }
 
     let row = sqlx::query!(
         r#"SELECT id AS "id!", password_hash FROM users WHERE email = ? COLLATE NOCASE"#,
@@ -65,6 +90,7 @@ pub async fn login(
     .fetch_optional(&state.db)
     .await?;
 
+    let known_id = row.as_ref().map(|row| row.id);
     let user_id = match row {
         Some(row) => verify_password(&form.password, &row.password_hash).then_some(row.id),
         None => {
@@ -73,6 +99,10 @@ pub async fn login(
         }
     };
     let Some(user_id) = user_id else {
+        guard.failure(email, ip, now);
+        // fail2ban/CrowdSec on the proxy can match this line.
+        tracing::warn!(%ip, account = email, "failed login");
+        log_attempt(&state, now, email, known_id, ip, "failed").await?;
         return render(&LoginPage {
             user: None,
             csrf: csrf.value(),
@@ -81,8 +111,34 @@ pub async fn login(
         });
     };
 
+    guard.success(email);
+    log_attempt(&state, now, email, Some(user_id), ip, "ok").await?;
     let cookie = start_session(&state, user_id).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
+}
+
+async fn log_attempt(
+    state: &AppState,
+    now: i64,
+    email: &str,
+    user_id: Option<i64>,
+    ip: IpAddr,
+    outcome: &str,
+) -> AppResult<()> {
+    let ip = ip.to_string();
+    // Cap what a stranger can make us store.
+    let email: String = email.chars().take(200).collect();
+    sqlx::query!(
+        "INSERT INTO login_log (created_at, email, user_id, ip, outcome) VALUES (?, ?, ?, ?, ?)",
+        now,
+        email,
+        user_id,
+        ip,
+        outcome
+    )
+    .execute(&state.db)
+    .await?;
+    Ok(())
 }
 
 #[derive(Deserialize)]
