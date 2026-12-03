@@ -24,6 +24,7 @@ use crate::tournament::{self, Scoring};
 struct MatchView {
     id: i64,
     round: &'static str,
+    round_no: i64,
     best_of: i64,
     player1_id: String,
     player2_id: String,
@@ -39,6 +40,8 @@ struct MatchView {
     result: Option<String>,
     winner_name: String,
     points: Option<String>,
+    /// Why this match was not saved, shown on the match itself.
+    error: Option<String>,
 }
 
 struct SessionView {
@@ -124,6 +127,7 @@ fn view(
     MatchView {
         id: m.id,
         round: round_name(m.round),
+        round_no: m.round,
         best_of: m.best_of,
         player1_id: m.player1_id.map(|i| i.to_string()).unwrap_or_default(),
         player2_id: m.player2_id.map(|i| i.to_string()).unwrap_or_default(),
@@ -144,6 +148,7 @@ fn view(
         },
         winner_name,
         points: match_points(scoring, m, saved).map(format_number),
+        error: None,
     }
 }
 
@@ -219,9 +224,11 @@ pub async fn save(
     let saved = predictions::saved(&state.db, t.id, user.id).await?;
     let ts = now();
 
-    // The form lists its matches as `m<id>`; only open ones may change.
+    // The form lists its matches as `m<id>`; only open ones may change. A
+    // match with a mistake is reported on the match and skipped; the others
+    // are still saved.
     let mut changes: Vec<(i64, Option<PredictionInput>)> = Vec::new();
-    let mut errors = Vec::new();
+    let mut match_errors: HashMap<i64, String> = HashMap::new();
     let mut skipped_closed = false;
     for m in &matches {
         if !form.contains_key(&format!("m{}", m.id)) {
@@ -238,7 +245,9 @@ pub async fn save(
         };
         match parse_prediction(m, &raw) {
             Ok(p) => changes.push((m.id, p)),
-            Err(message) => errors.push(message),
+            Err(message) => {
+                match_errors.insert(m.id, message);
+            }
         }
     }
 
@@ -258,22 +267,52 @@ pub async fn save(
         .collect();
     let per_round = scoring.get("prediction.jokers_per_round").max(0.0).round() as usize;
     if let Err(message) = check_jokers(&kept, &new, per_round) {
-        errors.push(message);
-    }
-
-    if errors.is_empty() {
-        predictions::save(&state.db, user.id, &changes).await?;
-        let mut page = build_page(&state, &user, csrf.value(), None).await?;
-        if skipped_closed {
-            page.errors = vec![
-                "Sommige partijen waren al begonnen; die voorspellingen zijn niet gewijzigd."
-                    .to_owned(),
-            ];
-        }
-        page.notice = Some("Je voorspellingen zijn opgeslagen.");
+        // Too many jokers: which one to drop is the participant's choice, so
+        // nothing is saved.
+        let mut page = build_page(&state, &user, csrf.value(), Some(&form)).await?;
+        page.errors = vec![format!("{message} Er is niets opgeslagen.")];
         return render(&page);
     }
-    let mut page = build_page(&state, &user, csrf.value(), Some(&form)).await?;
-    page.errors = errors;
+
+    predictions::save(&state.db, user.id, &changes).await?;
+    let saved_count = changes.len();
+    let mut page = if match_errors.is_empty() {
+        build_page(&state, &user, csrf.value(), None).await?
+    } else {
+        // Keep what was entered, so the participant only has to fix the marked matches.
+        let mut page = build_page(&state, &user, csrf.value(), Some(&form)).await?;
+        for m in page
+            .open_sessions
+            .iter_mut()
+            .flat_map(|s| s.matches.iter_mut())
+        {
+            m.error = match_errors.remove(&m.id);
+        }
+        let count = page
+            .open_sessions
+            .iter()
+            .flat_map(|s| &s.matches)
+            .filter(|m| m.error.is_some())
+            .count();
+        page.errors.push(if count == 1 {
+            "1 partij is niet opgeslagen; zie de rode melding hieronder.".to_owned()
+        } else {
+            format!("{count} partijen zijn niet opgeslagen; zie de rode meldingen hieronder.")
+        });
+        page
+    };
+    if skipped_closed {
+        page.errors.push(
+            "Sommige partijen waren al begonnen; die voorspellingen zijn niet gewijzigd."
+                .to_owned(),
+        );
+    }
+    page.notice = if page.errors.is_empty() {
+        Some("Je voorspellingen zijn opgeslagen.")
+    } else if saved_count > 0 {
+        Some("De andere partijen zijn opgeslagen.")
+    } else {
+        None
+    };
     render(&page)
 }

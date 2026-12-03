@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0a0e1c">
   <title>{% block title %}Dartpijl{% endblock %} · WK Darts Poule</title>
   <link rel="preload" href="/static/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/dartpijl.css">
+  <link rel="stylesheet" href="/static/dartpijl.css?v={{ crate::routes::asset_version() }}">
 </head>
 <body>
   <header class="topbar">
@@ -39,6 +39,6 @@
     {% block content %}{% endblock %}
   </main>
   <footer>WK Darts 2026/27 · Alexandra Palace · <a href="https://github.com/KJELD-LRNT/dartpijl">Broncode</a> (AGPL-3.0)</footer>
-  <script src="/static/dartpijl.js" defer></script>
+  <script src="/static/dartpijl.js?v={{ crate::routes::asset_version() }}" defer></script>
 </body>
 </html>

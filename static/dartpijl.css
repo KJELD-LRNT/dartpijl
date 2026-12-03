@@ -119,7 +119,10 @@ fieldset.card > legend { float: left; width: 100%; padding: 0; margin-bottom: 6p
 fieldset.card > legend + * { clear: both; }
 
 /* Phase 2 */
-form.session > h2 { margin: 24px 0 8px; }
+section.session > h2 { margin: 24px 0 8px; }
+fieldset.match.has-error { border-color: var(--danger); }
+.field-error { color: var(--danger); font-weight: 600; margin: 4px 0; }
+.sticky-save.dirty .save-state { color: var(--accent); font-weight: 600; }
 .winner-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
 .winner-choice label { border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-weight: 600; }
 .winner-choice label:has(input:checked) { border-color: var(--accent); background: var(--notice); }

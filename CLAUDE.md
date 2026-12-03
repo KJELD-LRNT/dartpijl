@@ -24,6 +24,8 @@ plan (in Dutch) is in `docs/opzet.md`.
   not tower-sessions. Invite tokens are stored hashed as well.
 - CSRF: double-submit cookie (`src/csrf.rs`). Every form has a hidden `csrf`
   field and every POST handler calls `csrf.verify(&form.csrf)?` first.
+- Templates link `/static/dartpijl.css?v={{ crate::routes::asset_version() }}` (and the same for the
+  script): a content hash, cached as immutable, so an update never leaves a stale stylesheet.
 - `/admin` is guarded twice: `net::require_admin_network` (Tailscale subnets,
   proxy-aware client IP) and the `AdminUser` extractor (`is_admin`).
 

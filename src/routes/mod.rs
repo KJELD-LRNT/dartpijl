@@ -9,7 +9,7 @@ mod predict;
 mod rules;
 mod team;
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use axum::http::{HeaderValue, StatusCode, header};
@@ -28,6 +28,35 @@ use crate::state::AppState;
 
 const CSS: &str = include_str!("../../static/dartpijl.css");
 const JS: &str = include_str!("../../static/dartpijl.js");
+
+/// A short hash of the stylesheet and script. Templates link to
+/// `/static/dartpijl.css?v=<this>`, so a browser fetches the new files right
+/// after an update instead of keeping a stale copy from its cache.
+pub fn asset_version() -> &'static str {
+    static VERSION: LazyLock<String> = LazyLock::new(|| {
+        // FNV-1a: stable across builds and platforms, unlike `DefaultHasher`.
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in CSS.bytes().chain(JS.bytes()) {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{:08x}", hash >> 32)
+    });
+    &VERSION
+}
+
+/// Versioned asset URLs can be cached for good; a bare URL (an old page, a
+/// bookmark) is revalidated every time.
+fn asset_cache_control(query: Option<&str>) -> &'static str {
+    let versioned = query
+        .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("v=")))
+        .is_some_and(|v| v == asset_version());
+    if versioned {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    }
+}
 
 /// Only our own files; no inline scripts, no frames, forms only to us.
 const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
@@ -206,22 +235,22 @@ async fn healthz(axum::extract::State(state): axum::extract::State<AppState>) ->
     }
 }
 
-async fn script() -> Response {
+async fn script(axum::extract::RawQuery(query): axum::extract::RawQuery) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
-            (header::CACHE_CONTROL, "public, max-age=3600"),
+            (header::CACHE_CONTROL, asset_cache_control(query.as_deref())),
         ],
         JS,
     )
         .into_response()
 }
 
-async fn stylesheet() -> Response {
+async fn stylesheet(axum::extract::RawQuery(query): axum::extract::RawQuery) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/css; charset=utf-8"),
-            (header::CACHE_CONTROL, "public, max-age=3600"),
+            (header::CACHE_CONTROL, asset_cache_control(query.as_deref())),
         ],
         CSS,
     )
