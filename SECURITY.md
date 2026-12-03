@@ -39,7 +39,9 @@ vulnerabilities:
 
 Defences you can rely on:
 
-- argon2 password hashes, invite tokens and session tokens stored hashed
+- argon2 password hashes; invite, reset and session tokens stored hashed
+- password reset only through a one-time link an admin makes (24 hours),
+  which ends all sessions of that account
 - login protection: account lockout after 5 failures and IP block after 20
   within 15 minutes, per-IP rate limiting, a log of every attempt; the client
   IP is taken from `X-Forwarded-For` only when the peer is a trusted proxy

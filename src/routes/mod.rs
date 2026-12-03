@@ -92,12 +92,17 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/invite/{token}",
-            get(account::register_form).merge(post(account::register).layer(rate_limit)),
+            get(account::register_form).merge(post(account::register).layer(rate_limit.clone())),
+        )
+        .route(
+            "/wachtwoord/{token}",
+            get(account::reset_form).merge(post(account::reset).layer(rate_limit)),
         );
 
     let admin_routes = Router::new()
         .route("/", get(admin::dashboard))
         .route("/invites", post(admin::create_invite))
+        .route("/deelnemers/{id}/wachtwoord", post(admin::reset_link))
         .route(
             "/toernooi",
             get(admin::setup::tournament_form).post(admin::setup::save_tournament),

@@ -63,6 +63,14 @@ async fn cleanup(state: &AppState) -> anyhow::Result<()> {
     sqlx::query!("DELETE FROM login_log WHERE created_at < ?", cutoff)
         .execute(&state.db)
         .await?;
+    // Used or expired reset links are of no use; the audit log keeps the event.
+    let now = crate::time_util::now();
+    sqlx::query!(
+        "DELETE FROM password_resets WHERE used_at IS NOT NULL OR expires_at < ?",
+        now
+    )
+    .execute(&state.db)
+    .await?;
     Ok(())
 }
 

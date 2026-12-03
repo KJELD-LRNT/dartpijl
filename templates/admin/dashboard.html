@@ -23,6 +23,16 @@
   </nav>
 </section>
 
+{% if let Some((name, link)) = new_reset_link %}
+<section class="card">
+  <div class="notice" role="status">
+    <p><strong>Resetlink voor {{ name }}</strong> (wordt maar één keer getoond, 24 uur geldig, werkt één keer):</p>
+    <input type="text" readonly value="{{ link }}" data-select>
+    <p class="muted small">Stuur deze link zelf door, bijvoorbeeld via WhatsApp. Een eerdere resetlink voor dit account werkt nu niet meer.</p>
+  </div>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Uitnodiging maken</h2>
   {% if let Some(link) = new_invite_link %}
@@ -71,7 +81,7 @@
 <section class="card">
   <h2>Deelnemers ({{ users.len() }})</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Rol</th></tr></thead>
+    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Rol</th><th>Wachtwoord</th></tr></thead>
     <tbody>
     {% for u in users %}
       <tr>
@@ -79,6 +89,12 @@
         <td>{{ u.email }}</td>
         <td>{{ u.created_at }}</td>
         <td>{% if u.is_admin %}beheerder{% else %}deelnemer{% endif %}</td>
+        <td>
+          <form method="post" action="/admin/deelnemers/{{ u.id }}/wachtwoord" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="secondary small" data-confirm="Resetlink maken voor {{ u.name }}?">Resetlink</button>
+          </form>
+        </td>
       </tr>
     {% endfor %}
     </tbody>

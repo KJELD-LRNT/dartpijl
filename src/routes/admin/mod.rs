@@ -11,7 +11,7 @@ pub mod sync;
 
 use askama::Template;
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::response::Response;
 use serde::Deserialize;
 
@@ -20,11 +20,13 @@ use crate::auth::{AdminUser, User};
 use crate::csrf::CsrfToken;
 use crate::error::{AppError, AppResult};
 use crate::invites::{self, NewInvite};
+use crate::resets;
 use crate::state::AppState;
 use crate::time_util::{format_dutch, now};
 use crate::tournament;
 
 struct UserRow {
+    id: i64,
     name: String,
     email: String,
     is_admin: bool,
@@ -57,6 +59,8 @@ struct DashboardPage<'a> {
     users: Vec<UserRow>,
     invites: Vec<InviteRow>,
     new_invite_link: Option<String>,
+    /// (name, link) of a freshly made password reset link.
+    new_reset_link: Option<(String, String)>,
 }
 
 async fn load_dashboard(
@@ -64,18 +68,22 @@ async fn load_dashboard(
     user: &User,
     csrf: &CsrfToken,
     new_invite_link: Option<String>,
+    new_reset_link: Option<(String, String)>,
 ) -> AppResult<Response> {
-    let users = sqlx::query!("SELECT name, email, is_admin, created_at FROM users ORDER BY name")
-        .fetch_all(&state.db)
-        .await?
-        .into_iter()
-        .map(|r| UserRow {
-            name: r.name,
-            email: r.email,
-            is_admin: r.is_admin,
-            created_at: format_dutch(r.created_at),
-        })
-        .collect();
+    let users = sqlx::query!(
+        r#"SELECT id AS "id!", name, email, is_admin, created_at FROM users ORDER BY name"#
+    )
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .map(|r| UserRow {
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        is_admin: r.is_admin,
+        created_at: format_dutch(r.created_at),
+    })
+    .collect();
 
     let now = now();
     let invites = sqlx::query!(
@@ -124,6 +132,7 @@ async fn load_dashboard(
         users,
         invites,
         new_invite_link,
+        new_reset_link,
     })
 }
 
@@ -132,7 +141,7 @@ pub async fn dashboard(
     AdminUser(user): AdminUser,
     csrf: CsrfToken,
 ) -> AppResult<Response> {
-    load_dashboard(&state, &user, &csrf, None).await
+    load_dashboard(&state, &user, &csrf, None, None).await
 }
 
 #[derive(Deserialize)]
@@ -172,5 +181,30 @@ pub async fn create_invite(
     )
     .await?;
     let link = format!("{}/invite/{}", state.config.public_url, token);
-    load_dashboard(&state, &user, &csrf, Some(link)).await
+    load_dashboard(&state, &user, &csrf, Some(link), None).await
+}
+
+#[derive(Deserialize)]
+pub struct ResetLinkForm {
+    csrf: String,
+}
+
+/// Make a one-time password reset link for a participant.
+pub async fn reset_link(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    csrf: CsrfToken,
+    Path(id): Path<i64>,
+    Form(form): Form<ResetLinkForm>,
+) -> AppResult<Response> {
+    csrf.verify(&form.csrf)?;
+    let Some(token) = resets::create(&state.db, id, user.id).await? else {
+        return Err(AppError::NotFound);
+    };
+    let name = sqlx::query_scalar!("SELECT name FROM users WHERE id = ?", id)
+        .fetch_one(&state.db)
+        .await?;
+    tracing::info!(user_id = id, by = user.id, "password reset link created");
+    let link = format!("{}/wachtwoord/{}", state.config.public_url, token);
+    load_dashboard(&state, &user, &csrf, None, Some((name, link))).await
 }

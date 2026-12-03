@@ -1,4 +1,5 @@
-//! Login, logout and registration through an invite link.
+//! Login, logout, registration through an invite link and password reset
+//! through a link from the admin.
 
 use askama::Template;
 use axum::Form;
@@ -16,6 +17,7 @@ use crate::csrf::CsrfToken;
 use crate::error::{AppError, AppResult};
 use crate::invites::{self, RedeemError, Registration};
 use crate::net::ClientIp;
+use crate::resets::{self, ResetError};
 use crate::state::AppState;
 use crate::time_util;
 use axum::http::StatusCode;
@@ -259,6 +261,114 @@ pub async fn register(
     };
 
     tracing::info!(user_id, "new participant registered");
+    let cookie = start_session(&state, user_id).await?;
+    Ok((jar.add(cookie), Redirect::to("/")).into_response())
+}
+
+// ---------------------------------------------------------------------------
+// Password reset via a link from the admin
+// ---------------------------------------------------------------------------
+
+#[derive(Template)]
+#[template(path = "reset.html")]
+struct ResetPage<'a> {
+    user: Option<&'a User>,
+    csrf: &'a str,
+    token: &'a str,
+    /// The account's name, when the link is valid.
+    name: Option<&'a str>,
+    email: &'a str,
+    error: Option<&'a str>,
+    min_password_len: usize,
+}
+
+pub async fn reset_form(
+    State(state): State<AppState>,
+    csrf: CsrfToken,
+    Path(token): Path<String>,
+) -> AppResult<Response> {
+    let target = resets::target(&state.db, &token).await?;
+    render(&ResetPage {
+        user: None,
+        csrf: csrf.value(),
+        token: &token,
+        name: target.as_ref().map(|t| t.name.as_str()),
+        email: target.as_ref().map_or("", |t| t.email.as_str()),
+        error: None,
+        min_password_len: MIN_PASSWORD_LEN,
+    })
+}
+
+#[derive(Deserialize)]
+pub struct ResetForm {
+    csrf: String,
+    password: String,
+    password_confirm: String,
+}
+
+fn validate_new_password(form: &ResetForm) -> Result<(), &'static str> {
+    if form.password.chars().count() < MIN_PASSWORD_LEN {
+        return Err("Je wachtwoord moet minimaal 10 tekens lang zijn.");
+    }
+    if form.password.len() > 1024 {
+        return Err("Je wachtwoord is te lang.");
+    }
+    if form.password != form.password_confirm {
+        return Err("De wachtwoorden komen niet overeen.");
+    }
+    Ok(())
+}
+
+pub async fn reset(
+    State(state): State<AppState>,
+    csrf: CsrfToken,
+    jar: CookieJar,
+    Path(token): Path<String>,
+    Form(form): Form<ResetForm>,
+) -> AppResult<Response> {
+    csrf.verify(&form.csrf)?;
+    let Some(target) = resets::target(&state.db, &token).await? else {
+        return render(&ResetPage {
+            user: None,
+            csrf: csrf.value(),
+            token: &token,
+            name: None,
+            email: "",
+            error: None,
+            min_password_len: MIN_PASSWORD_LEN,
+        });
+    };
+    if let Err(error) = validate_new_password(&form) {
+        return render(&ResetPage {
+            user: None,
+            csrf: csrf.value(),
+            token: &token,
+            name: Some(&target.name),
+            email: &target.email,
+            error: Some(error),
+            min_password_len: MIN_PASSWORD_LEN,
+        });
+    }
+    let user_id = match resets::redeem(&state.db, &token, &form.password).await {
+        Ok(id) => id,
+        // Used or expired between the check above and now.
+        Err(ResetError::InvalidLink) => {
+            return render(&ResetPage {
+                user: None,
+                csrf: csrf.value(),
+                token: &token,
+                name: None,
+                email: "",
+                error: None,
+                min_password_len: MIN_PASSWORD_LEN,
+            });
+        }
+        Err(ResetError::Database(err)) => return Err(AppError::Database(err)),
+        Err(ResetError::Other(err)) => return Err(AppError::Other(err)),
+    };
+    // A new password also lifts a lockout from failed logins.
+    state.login_guard.success(&target.email);
+    tracing::info!(user_id, "password reset");
     let cookie = start_session(&state, user_id).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
 }

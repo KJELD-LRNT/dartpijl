@@ -288,3 +288,122 @@ async fn pages_send_security_headers() {
     let js = send(&t.app, get("/static/dartpijl.js", "")).await;
     assert_eq!(js.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn admin_reset_link_sets_a_new_password() {
+    // Admin on the tailnet, participant registered separately.
+    let t = test_app("100.64.0.9:5000").await;
+    let admin = register(&t, &invite(&t.state, true).await, "admin@example.nl").await;
+    let piet = register(&t, &invite(&t.state, false).await, "piet@example.nl").await;
+    let csrf = csrf_value(admin.split("; ").next().expect("csrf")).to_owned();
+    let piet_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE email = 'piet@example.nl'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("id");
+
+    // Only admins can make a link.
+    let piet_csrf = csrf_value(piet.split("; ").next().expect("csrf")).to_owned();
+    let refused = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{piet_id}/wachtwoord"),
+            &piet,
+            &format!("csrf={piet_csrf}"),
+        ),
+    )
+    .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+
+    let made = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{piet_id}/wachtwoord"),
+            &admin,
+            &format!("csrf={csrf}"),
+        ),
+    )
+    .await;
+    assert_eq!(made.status, StatusCode::OK);
+    let start = made.body.find("/wachtwoord/").expect("link shown");
+    let token: String = made.body[start + "/wachtwoord/".len()..]
+        .chars()
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
+    assert_eq!(token.len(), 64);
+
+    // A second link replaces the first.
+    let again = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{piet_id}/wachtwoord"),
+            &admin,
+            &format!("csrf={csrf}"),
+        ),
+    )
+    .await;
+    let start = again.body.find("/wachtwoord/").expect("link shown");
+    let token2: String = again.body[start + "/wachtwoord/".len()..]
+        .chars()
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
+    let old = send(&t.app, get(&format!("/wachtwoord/{token}"), "")).await;
+    assert!(old.body.contains("ongeldig, verlopen of al gebruikt"));
+
+    // Piet opens the link (no session) and sets a new password.
+    let page = send(&t.app, get(&format!("/wachtwoord/{token2}"), "")).await;
+    assert!(page.body.contains("Hoi Piet"), "{}", page.body);
+    let c = cookie(&page, "dartpijl_csrf").expect("csrf").to_owned();
+    let short = send(
+        &t.app,
+        post(
+            &format!("/wachtwoord/{token2}"),
+            &c,
+            &format!(
+                "csrf={}&password=kort&password_confirm=kort",
+                csrf_value(&c)
+            ),
+        ),
+    )
+    .await;
+    assert!(short.body.contains("minimaal 10 tekens"));
+    let done = send(
+        &t.app,
+        post(
+            &format!("/wachtwoord/{token2}"),
+            &c,
+            &format!(
+                "csrf={}&password=nieuw-wachtwoord-1&password_confirm=nieuw-wachtwoord-1",
+                csrf_value(&c)
+            ),
+        ),
+    )
+    .await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER);
+    assert!(cookie(&done, "dartpijl_session").is_some());
+
+    // The old session is gone, the link is used up, the new password works.
+    let old_session = send(&t.app, get("/", &piet)).await;
+    assert_eq!(old_session.location.as_deref(), Some("/login"));
+    let used = send(&t.app, get(&format!("/wachtwoord/{token2}"), "")).await;
+    assert!(used.body.contains("ongeldig, verlopen of al gebruikt"));
+    let login = send(
+        &t.app,
+        post(
+            "/login",
+            &c,
+            &format!(
+                "csrf={}&email=piet@example.nl&password=nieuw-wachtwoord-1",
+                csrf_value(&c)
+            ),
+        ),
+    )
+    .await;
+    assert_eq!(login.status, StatusCode::SEE_OTHER);
+    let audit: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM audit_log WHERE action IN ('password_reset_link', 'password_reset')",
+    )
+    .fetch_one(&t.state.db)
+    .await
+    .expect("audit");
+    assert_eq!(audit, 3);
+}
