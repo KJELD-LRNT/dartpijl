@@ -254,3 +254,21 @@ fieldset.match.has-joker { border-color: var(--accent); }
 .sync-log li.error { border-left-color: var(--danger); }
 .sync-log li.info { border-left-color: var(--good); }
 code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+
+/* Rules page. */
+.rules-hero h1 { margin-bottom: 4px; }
+.steps { list-style: none; padding: 0; margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.steps a { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-decoration: none; height: 100%; }
+.steps a:hover { border-color: var(--accent); }
+.steps a span:last-child { grid-column: 2; color: var(--muted); font-size: 0.9rem; }
+.step-n { grid-row: span 2; font-family: var(--display); font-size: 2rem; font-weight: 800; line-height: 1; color: var(--accent); }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.9rem; text-decoration: none; }
+.example { border-left: 3px solid var(--good); background: var(--surface-2); padding: 10px 14px; border-radius: 0 var(--radius) var(--radius) 0; margin: 14px 0; }
+.example p { margin: 4px 0; }
+#vragen details { border-top: 1px solid var(--border); padding: 10px 0; }
+#vragen summary { cursor: pointer; font-weight: 600; }
+.center { text-align: center; }
+[id] { scroll-margin-top: 72px; }
+.rules td, .rules th { white-space: normal; }
+.rules td.num, .rules th.num { white-space: nowrap; }

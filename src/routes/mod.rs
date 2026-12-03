@@ -6,6 +6,7 @@ mod bonus;
 mod home;
 mod pool;
 mod predict;
+mod rules;
 mod team;
 
 use std::sync::Arc;
@@ -139,6 +140,7 @@ pub fn router(state: AppState) -> Router {
         .route("/spelers", get(pool::players))
         .route("/deelnemer/{id}", get(pool::participant))
         .route("/schema", get(pool::bracket))
+        .route("/uitleg", get(rules::show))
         .route("/healthz", get(healthz))
         .route("/static/dartpijl.css", get(stylesheet))
         .route("/static/fonts/{file}", get(font))
