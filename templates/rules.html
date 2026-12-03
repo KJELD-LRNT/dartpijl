@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Zo werkt het{% endblock %}
+{% block content %}
+<div class="rules">
+<section class="card rules-hero">
+  <h1>Zo werkt het</h1>
+  <p>Dartpijl is de poule voor {% if let Some(name) = tournament_name %}{{ name }}{% else %}het WK darts{% endif %}. Je speelt op drie manieren mee, en alle punten tellen op in één klassement.</p>
+  <ol class="steps">
+    <li><a href="#team"><span class="step-n">1</span><strong>Kies je team</strong><span>{{ team_size }} spelers en een aanvoerder. Ze scoren voor je zolang ze winnen.</span></a></li>
+    <li><a href="#voorspellen"><span class="step-n">2</span><strong>Voorspel de partijen</strong><span>Winnaar en setstand, met een joker per ronde.</span></a></li>
+    <li><a href="#bonus"><span class="step-n">3</span><strong>Beantwoord de bonusvragen</strong><span>Wereldkampioen, 180's, negendarter…</span></a></li>
+  </ol>
+  {% if let Some(d) = deadline %}
+  <p class="notice">{% if open %}Je team en de bonusvragen kun je aanpassen tot <strong>{{ d }}</strong>. Daarna gaan ze op slot.{% else %}De deadline ({{ d }}) is voorbij: teams en bonusvragen liggen vast. Voorspellen kan nog per partij, tot die begint.{% endif %}</p>
+  {% endif %}
+  <nav class="toc" aria-label="Op deze pagina">
+    <a href="#team">Team</a><a href="#voorspellen">Voorspellen</a><a href="#bonus">Bonus</a><a href="#klassement">Klassement</a><a href="#zichtbaar">Wie ziet wat</a><a href="#vragen">Vragen</a>
+  </nav>
+</section>
+
+<section class="card" id="team">
+  <h2>1. Je team</h2>
+  <p>Je kiest <strong>{{ picks }} spelers uit elke categorie</strong>, {{ team_size }} in totaal. Eén van hen maak je <strong>aanvoerder</strong>. Elke keer dat een speler uit je team een partij wint, krijg je punten. Hoe verder hij komt, hoe meer.</p>
+  <h3>Categorieën</h3>
+  <p class="muted">Spelers uit een lagere categorie zijn een gok, maar leveren meer op: hun punten gaan keer de factor.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Cat.</th><th>Wie</th><th class="num">Factor</th></tr></thead>
+    <tbody>
+      {% for c in categories %}<tr><td><strong>{{ c.letter }}</strong></td><td>{{ c.description }}</td><td class="num">×{{ c.factor }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <h3>Punten per gewonnen partij</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Partij gewonnen in</th><th class="num">Punten</th><th class="num">Aanvoerder</th></tr></thead>
+    <tbody>
+      {% for r in rounds %}<tr><td>{{ r.name }}</td><td class="num">{{ r.points }}</td><td class="num">×{{ r.captain }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <div class="example">
+    <p><strong>Voorbeeld.</strong> Je hebt een speler uit categorie D (×{{ examples.d_factor }}). Hij wint in ronde 1 en ronde 2 en ligt er in ronde 3 uit:</p>
+    <p>({{ examples.r1 }} + {{ examples.r2 }}) × {{ examples.d_factor }} = <strong>{{ examples.team_normal }} punten</strong>. Was hij je aanvoerder ({{ examples.r1 }} × {{ examples.d_factor }} × {{ examples.c1 }} + {{ examples.r2 }} × {{ examples.d_factor }} × {{ examples.c2 }}), dan is dat <strong>{{ examples.team_captain }} punten</strong>.</p>
+  </div>
+  <p>Je team kun je zo vaak aanpassen als je wilt tot de deadline{% if let Some(d) = deadline %} ({{ d }}){% endif %}. Daarna ligt het vast voor het hele toernooi.</p>
+  {% if user.is_some() %}<p><a href="/team">Naar mijn team →</a></p>{% endif %}
+</section>
+
+<section class="card" id="voorspellen">
+  <h2>2. Voorspellen</h2>
+  <p>Per partij voorspel je wie er wint, en als je durft ook de setstand.</p>
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><th>Juiste winnaar</th><td class="num">{{ correct_winner }} punten</td></tr>
+      <tr><th>Ook de exacte setstand goed</th><td class="num">+{{ exact_score }} punten</td></tr>
+      <tr><th>Joker</th><td class="num">×{{ joker }}</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Je hebt <strong>{{ jokers_per_round }} joker per ronde</strong>. Zet hem op de partij waar je het zekerst van bent; hij verdubbelt alles wat je met die partij scoort.</li>
+    <li>De setstand vul je in met de winnaar eerst, bijvoorbeeld 3-1.</li>
+    <li>Elke partij <strong>gaat op slot zodra hij begint</strong>. Tot dat moment kun je je voorspelling nog wijzigen. Partijen staan per sessie (middag en avond).</li>
+  </ul>
+  <div class="example">
+    <p><strong>Voorbeeld.</strong> Je voorspelt 3-1 voor Littler en het wordt 3-1: {{ correct_winner }} + {{ exact_score }} = <strong>{{ examples.prediction }} punten</strong>. Met je joker erop: <strong>{{ examples.prediction_joker }}</strong>. Wint hij met 3-2, dan heb je alleen de winnaar goed.</p>
+  </div>
+  {% if user.is_some() %}<p><a href="/voorspellen">Naar voorspellen →</a></p>{% endif %}
+</section>
+
+<section class="card" id="bonus">
+  <h2>3. Bonusvragen</h2>
+  <p>Vóór het toernooi beantwoord je een paar vragen over het hele WK. Ze sluiten tegelijk met je team.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Vraag</th><th class="num">Punten</th></tr></thead>
+    <tbody>
+      {% for b in bonus %}<tr><td>{{ b.question }}{% if let Some(n) = b.note %}<br><span class="muted small">{{ n }}</span>{% endif %}</td><td class="num">{{ b.points }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted">De beheerder kan per ronde ook een extra vraag stellen; die verschijnt dan op de bonuspagina, met een eigen sluitingstijd. Antwoorden die uit de uitslagen volgen (kampioen, finalisten, 180's) worden vanzelf nagekeken.</p>
+  {% if user.is_some() %}<p><a href="/bonus">Naar de bonusvragen →</a></p>{% endif %}
+</section>
+
+<section class="card" id="klassement">
+  <h2>Het klassement</h2>
+  <ul>
+    <li>Je totaal is <strong>team + voorspellingen + bonus</strong>. Punten worden steeds opnieuw uitgerekend uit de uitslagen: wordt een uitslag gecorrigeerd, dan klopt iedereens stand meteen weer.</li>
+    <li>Uitslagen komen <strong>vanzelf</strong> binnen, een paar keer per uur. Een uitslag die de beheerder zelf invoert, gaat altijd voor.</li>
+    <li>Na elke sessie is er een <strong>dagwinnaar</strong>: wie die middag of avond de meeste punten pakte. De pijltjes ▲▼ laten zien hoeveel plaatsen je stijgt of daalt sinds de vorige sessie.</li>
+    <li><strong>Gelijke stand?</strong> {% if has_tiebreak %}Dan beslist de tiebreakervraag: wie het aantal 180's in de finale het dichtst benadert. Is dat ook gelijk, dan{% else %}Dan{% endif %} wint wie zijn team het eerst inleverde.</li>
+  </ul>
+  {% if user.is_some() %}<p><a href="/">Naar het klassement →</a></p>{% endif %}
+</section>
+
+<section class="card" id="zichtbaar">
+  <h2>Wie ziet wat</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>Vóór de deadline</th><th>Daarna</th></tr></thead>
+    <tbody>
+      <tr><th>Teams van anderen</th><td>verborgen</td><td>zichtbaar</td></tr>
+      <tr><th>Bonusantwoorden van anderen</th><td>verborgen</td><td>zichtbaar</td></tr>
+      <tr><th>Meest gekozen spelers</th><td>verborgen</td><td>zichtbaar</td></tr>
+      <tr><th>Voorspellingen van anderen</th><td colspan="2">per partij zichtbaar zodra die partij begonnen is</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Zo kan niemand afkijken. Dat wordt op de server afgedwongen, niet alleen op het scherm.</p>
+</section>
+
+<section class="card" id="vragen">
+  <h2>Vragen</h2>
+  <details><summary>Ik ben mijn wachtwoord vergeten</summary><p>Vraag de beheerder om een resetlink. Daarmee kies je zelf een nieuw wachtwoord; de link is 24 uur geldig en werkt één keer. Let op: na 5 foute pogingen gaat je account 15 minuten op slot.</p></details>
+  <details><summary>Mijn speler trekt zich terug of verliest door een opgave</summary><p>Wie de partij wint, gaat door en krijgt de punten. Een speler die niet meer speelt, levert vanaf dan niets meer op; je team ligt na de deadline vast.</p></details>
+  <details><summary>Ik zie een verkeerde uitslag</summary><p>Meld het bij de beheerder. Die past hem aan, en alle punten worden direct opnieuw berekend.</p></details>
+  <details><summary>Wanneer telt een partij voor mijn voorspelling?</summary><p>Zodra de uitslag bekend is. Tot de partij begint kun je je voorspelling en je joker nog veranderen.</p></details>
+  <details><summary>Werkt het op mijn telefoon?</summary><p>Ja. Zet de pagina op je beginscherm (in je browser: Delen → Zet op beginscherm), dan heb je de poule met één tik bij de hand.</p></details>
+</section>
+{% if user.is_none() %}
+<p class="center"><a href="/login">Inloggen</a> · Nog geen account? Je hebt een uitnodigingslink nodig.</p>
+{% endif %}
+</div>
+{% endblock %}

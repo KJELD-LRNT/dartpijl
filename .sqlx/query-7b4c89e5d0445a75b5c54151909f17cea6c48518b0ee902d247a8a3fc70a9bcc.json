@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT code, question, points, points_near, margin\n               FROM bonus_questions WHERE tournament_id = ? AND round IS NULL ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "name": "code",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "name": "question",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "name": "points",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "points"
+          }
+        }
+      },
+      {
+        "name": "points_near",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "points_near"
+          }
+        }
+      },
+      {
+        "name": "margin",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bonus_questions",
+            "name": "margin"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "7b4c89e5d0445a75b5c54151909f17cea6c48518b0ee902d247a8a3fc70a9bcc"
+}

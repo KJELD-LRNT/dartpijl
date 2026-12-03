@@ -227,6 +227,9 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
    file, then check the categories under *Spelers & categorieën*.
 4. *Beheer → Uitnodiging maken*: one link for work and one for friends, e.g.
    30 uses, 7 days. Co-admins get a link with *Maakt beheerder*.
+5. Forgotten passwords: *Beheer → Deelnemers → Resetlink* makes a one-time
+   link (24 hours) that you pass on yourself; using it signs the participant
+   out everywhere and lifts a login lockout.
 
 ## 5b. Automatic results (DataSportsAPI)
 

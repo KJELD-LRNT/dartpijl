@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Nieuw wachtwoord{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Nieuw wachtwoord</h1>
+  {% if let Some(error) = error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if let Some(name) = name %}
+  <p>Hoi {{ name }}, kies een nieuw wachtwoord. Daarna ben je meteen ingelogd; op andere apparaten moet je opnieuw inloggen.</p>
+  <form method="post" action="/wachtwoord/{{ token }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="email" name="email" value="{{ email }}" autocomplete="username" hidden>
+    <label>Nieuw wachtwoord (minimaal {{ min_password_len }} tekens)
+      <input type="password" name="password" minlength="{{ min_password_len }}" autocomplete="new-password" required autofocus>
+    </label>
+    <label>Herhaal wachtwoord
+      <input type="password" name="password_confirm" minlength="{{ min_password_len }}" autocomplete="new-password" required>
+    </label>
+    <button type="submit">Wachtwoord opslaan</button>
+  </form>
+  {% else %}
+  <p>Deze link is ongeldig, verlopen of al gebruikt. Een resetlink is 24 uur geldig en werkt maar één keer. Vraag de beheerder om een nieuwe.</p>
+  <p><a href="/login">Naar inloggen</a></p>
+  {% endif %}
+</section>
+{% endblock %}

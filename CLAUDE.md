@@ -61,6 +61,8 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/guard.rs`: in-app fail2ban (account lock after 5 failed logins, IP block
   after 20, per 15 min, in memory); attempts go into `login_log`. Inline
   scripts are blocked by the CSP: behaviour goes in `static/dartpijl.js`.
+- `src/resets.rs`: password reset links made by an admin (no e-mail): one-time,
+  24 hours, newest wins, ends all sessions; `/wachtwoord/{token}`.
 - `src/backup.rs`: hourly `VACUUM INTO` snapshots (`dartpijl backup` for a manual one).
 - `src/routes/`: one module per screen; `routes/admin/` for the admin area.
 - Times shown in and entered through the UI are Dutch local time

@@ -24,6 +24,7 @@
           <a href="/schema">Schema</a>
           <a href="/spelers">Meest gekozen spelers</a>
           <a href="/deelnemer/{{ user.id }}">Mijn punten</a>
+          <a href="/uitleg">Zo werkt het</a>
           {% if user.is_admin %}<a href="/admin">Beheer</a>{% endif %}
           <form method="post" action="/logout">
             <input type="hidden" name="csrf" value="{{ csrf }}">

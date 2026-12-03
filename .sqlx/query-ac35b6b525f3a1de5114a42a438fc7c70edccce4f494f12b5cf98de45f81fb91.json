@@ -1,11 +1,22 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT name, email, is_admin, created_at FROM users ORDER BY name",
+  "query": "SELECT id AS \"id!\", name, email, is_admin, created_at FROM users ORDER BY name",
   "describe": {
     "columns": [
       {
-        "name": "name",
+        "name": "id!",
         "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +27,7 @@
       },
       {
         "name": "email",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -27,7 +38,7 @@
       },
       {
         "name": "is_admin",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -38,7 +49,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -55,8 +66,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "f86350a5d690df5b779caf5c54c1b5f2562926ffa0d15d60f194e77197ea4b94"
+  "hash": "ac35b6b525f3a1de5114a42a438fc7c70edccce4f494f12b5cf98de45f81fb91"
 }

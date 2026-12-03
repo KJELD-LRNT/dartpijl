@@ -16,6 +16,7 @@ pub mod insights;
 pub mod invites;
 pub mod net;
 pub mod predictions;
+pub mod resets;
 pub mod results;
 pub mod routes;
 pub mod scoring;

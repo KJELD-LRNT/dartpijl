@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM password_resets WHERE used_at IS NOT NULL OR expires_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "6eb2528655d0997560c5bc22b3d081dce52e16fd1d4058f1bb8efc433c8d2f07"
+}

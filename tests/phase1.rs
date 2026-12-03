@@ -390,3 +390,24 @@ async fn builtin_draw_and_file_upload() {
             .expect("count");
     assert_eq!(littler, 0, "the sample draw replaced the built-in one");
 }
+
+#[tokio::test]
+async fn rules_page_shows_the_current_scoring() {
+    let s = setup().await;
+    // Public: readable before registering.
+    let anonymous = send(&s.t.app, get("/uitleg", "")).await;
+    assert_eq!(anonymous.status, StatusCode::OK);
+    assert!(anonymous.body.contains("Zo werkt het"));
+    assert!(anonymous.body.contains("Wie wordt wereldkampioen?"));
+    assert!(anonymous.body.contains("href=\"/login\""));
+
+    // Values come from the tournament's scoring table.
+    sqlx::query("UPDATE scoring SET value = 4 WHERE key = 'prediction.exact_score'")
+        .execute(&s.t.state.db)
+        .await
+        .expect("update");
+    let page = send(&s.t.app, get("/uitleg", &s.admin)).await;
+    assert!(page.body.contains("+4 punten"), "{}", page.body);
+    assert!(page.body.contains("2 + 4 = <strong>6 punten</strong>"));
+    assert!(page.body.contains("href=\"/team\""));
+}
