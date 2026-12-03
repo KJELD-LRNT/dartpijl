@@ -10,6 +10,11 @@
     var href = a.getAttribute('href');
     if (href === '/' ? path === '/' : path.indexOf(href) === 0) a.setAttribute('aria-current', 'page');
   });
+  // Admin menu: mark the current page (the overview only on /admin itself).
+  document.querySelectorAll('.admin-nav a').forEach(function (a) {
+    var href = a.getAttribute('href');
+    if (href === '/admin' ? path === '/admin' || path === '/admin/' : path.indexOf(href) === 0) a.setAttribute('aria-current', 'page');
+  });
   var more = document.querySelector('.more');
   if (more) document.addEventListener('click', function (e) { if (!more.contains(e.target)) more.open = false; });
 

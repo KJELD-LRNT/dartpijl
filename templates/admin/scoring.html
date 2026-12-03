@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Puntentelling{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Puntentelling</h1>
   {% if open %}
   <p class="muted">Aan te passen tot de deadline; daarna ligt alles vast. Decimalen met een komma.</p>

@@ -1,0 +1,20 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Beheer{% endblock %}
+{% block admin %}
+<div class="page-head">
+  <h1>Beheer</h1>
+  {% if let Some(name) = tournament_name %}<p class="muted">{{ name }}</p>{% endif %}
+</div>
+
+{% if !attention.is_empty() %}
+<p class="section-title">Aandacht nodig</p>
+<div class="tiles">
+  {% for t in attention %}{% include "admin/_tile.html" %}{% endfor %}
+</div>
+{% endif %}
+
+<p class="section-title">Stand van zaken</p>
+<div class="tiles">
+  {% for t in status %}{% include "admin/_tile.html" %}{% endfor %}
+</div>
+{% endblock %}

@@ -141,7 +141,7 @@ async fn upsets_day_winner_and_arrows() {
     submit_team(&s, &anna, 0).await;
     submit_team(&s, &bram, 1).await;
     let (m1, _, u1) = match_at(&db, 1, 1).await; // Speler 1 (1) – Uitdager 1 (E)
-    let (m2, _, u2) = match_at(&db, 1, 2).await; // Speler 2 (2) – Uitdager 2 (D)
+    let (m2, _, u2) = match_at(&db, 1, 2).await; // Speler 2 (2) – Uitdager 2 (E, unseeded)
 
     // Session 1: Bram predicts the upset, Anna nothing.
     let form = format!("csrf={}&m{m1}=1&w{m1}={u1}", bram.csrf);
@@ -152,7 +152,7 @@ async fn upsets_day_winner_and_arrows() {
     assert!(reply.body.contains("opgeslagen"), "{}", reply.body);
     close_deadline(&db).await;
 
-    // Session 1 (wo 11 dec, evening): Uitdager 1 (E) wins. Both get 5 × 2.5,
+    // Session 1 (wo 11 dec, evening): Uitdager 1 (E) wins. Both get 5 × 2,
     // Bram 2 more for the prediction.
     result(&s, m1, "2030-12-11T20%3A00", 1, 3).await;
     let home = send(&s.t.app, get("/", &anna.cookies)).await;
@@ -165,12 +165,12 @@ async fn upsets_day_winner_and_arrows() {
     assert!(home.body.contains("Punten voor: Anna, Bram"));
     assert!(
         home.body
-            .contains("Dagwinnaar wo 11 dec · avond:</strong> Bram met 14,5 punten"),
+            .contains("Dagwinnaar wo 11 dec · avond:</strong> Bram met 12 punten"),
         "{}",
         home.body
     );
 
-    // Session 2 (do 12 dec, evening): Uitdager 2 (D) wins 3-0. Both get
+    // Session 2 (do 12 dec, evening): Uitdager 2 (E) wins 3-0. Both get
     // 5 × 2; Anna (2 + 3) × 2 = 10 for the joker. Anna overtakes Bram.
     result(&s, m2, "2030-12-12T20%3A00", 0, 3).await;
     let rows: Vec<(String, f64, i64, Option<i64>, f64)> = sqlx::query_as(
@@ -183,8 +183,8 @@ async fn upsets_day_winner_and_arrows() {
     assert_eq!(
         rows,
         vec![
-            ("Anna".to_owned(), 32.5, 1, Some(2), 20.0),
-            ("Bram".to_owned(), 24.5, 2, Some(1), 10.0),
+            ("Anna".to_owned(), 30.0, 1, Some(2), 20.0),
+            ("Bram".to_owned(), 22.0, 2, Some(1), 10.0),
         ]
     );
     let home = send(&s.t.app, get("/", &anna.cookies)).await;

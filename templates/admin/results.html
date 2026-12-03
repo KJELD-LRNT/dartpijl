@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Uitslagen{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Uitslagen · {{ round_name }}</h1>
   <nav class="round-tabs">
     {% for tab in tabs %}<a href="/admin/uitslagen?ronde={{ tab.round }}" {% if tab.active %}class="active"{% endif %}>{{ tab.name }} <span class="small">{{ tab.done }}/{{ tab.total }}</span></a>{% endfor %}

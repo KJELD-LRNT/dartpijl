@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE invites SET uses = uses + 1\n         WHERE token_hash = ? AND expires_at > ? AND uses < max_uses\n         RETURNING grants_admin",
+  "query": "UPDATE invites SET uses = uses + 1\n         WHERE token_hash = ? AND expires_at > ? AND uses < max_uses AND revoked_at IS NULL\n         RETURNING grants_admin",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "1a17f4b4191ff740093975c0428b90393eb567af1ec0d97ac07de28af627cfba"
+  "hash": "8ba379a75c11a09e476130a898e9d654897d8b6ddccdec0e33b9eddcdb3db637"
 }

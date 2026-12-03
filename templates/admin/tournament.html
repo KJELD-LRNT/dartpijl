@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Toernooi{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>{% if exists %}Toernooi{% else %}Toernooi aanmaken{% endif %}</h1>
   {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
   {% if !errors.is_empty() %}

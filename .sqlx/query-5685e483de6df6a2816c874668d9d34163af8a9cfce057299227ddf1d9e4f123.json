@@ -1,11 +1,22 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT note, uses, max_uses, grants_admin, expires_at FROM invites ORDER BY created_at DESC LIMIT 50",
+  "query": "SELECT rowid AS \"id!: i64\", note, uses, max_uses, grants_admin, expires_at, revoked_at\n           FROM invites ORDER BY created_at DESC LIMIT 50",
   "describe": {
     "columns": [
       {
-        "name": "note",
+        "name": "id!: i64",
         "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "rowid"
+          }
+        }
+      },
+      {
+        "name": "note",
+        "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +27,7 @@
       },
       {
         "name": "uses",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -27,7 +38,7 @@
       },
       {
         "name": "max_uses",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -38,7 +49,7 @@
       },
       {
         "name": "grants_admin",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -49,12 +60,23 @@
       },
       {
         "name": "expires_at",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "invites",
             "name": "expires_at"
+          }
+        }
+      },
+      {
+        "name": "revoked_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "invites",
+            "name": "revoked_at"
           }
         }
       }
@@ -63,12 +85,14 @@
       "Right": 0
     },
     "nullable": [
+      false,
       true,
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "058fe71476cdb89ea7f7f1dac79082ea3571721dbcb2ba82251fc00a07a436b1"
+  "hash": "5685e483de6df6a2816c874668d9d34163af8a9cfce057299227ddf1d9e4f123"
 }

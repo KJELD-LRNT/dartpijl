@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block main_attrs %} class="wide"{% endblock %}
+{% block content %}
+<div class="admin">
+  <nav class="admin-nav" aria-label="Beheer">
+    <a href="/admin" class="admin-home">Overzicht</a>
+    <div class="side-group">Voorbereiding</div>
+    <a href="/admin/toernooi">Toernooi</a>
+    <a href="/admin/import">Loting</a>
+    <a href="/admin/spelers">Spelers &amp; categorieën</a>
+    <a href="/admin/scoring">Puntentelling</a>
+    <a href="/admin/bonus">Bonusvragen</a>
+    <div class="side-group">Tijdens het WK</div>
+    <a href="/admin/uitslagen">Uitslagen</a>
+    <a href="/admin/sync">Automatische uitslagen</a>
+    <div class="side-group">Deelnemers</div>
+    <a href="/admin/deelnemers">Uitnodigingen &amp; deelnemers</a>
+    <a href="/admin/inlogpogingen">Inlogpogingen</a>
+    <div class="side-group">Gegevens</div>
+    <a href="/admin/export">Export (CSV)</a>
+  </nav>
+  <div class="admin-body">
+    {% block admin %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

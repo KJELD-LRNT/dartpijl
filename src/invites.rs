@@ -41,7 +41,7 @@ pub async fn is_valid(db: &SqlitePool, token: &str) -> Result<bool, sqlx::Error>
     let token_hash = hash_token(token);
     let now = now();
     let row = sqlx::query_scalar!(
-        "SELECT 1 FROM invites WHERE token_hash = ? AND expires_at > ? AND uses < max_uses",
+        "SELECT 1 FROM invites WHERE token_hash = ? AND expires_at > ? AND uses < max_uses AND revoked_at IS NULL",
         token_hash,
         now
     )
@@ -81,7 +81,7 @@ pub async fn redeem(
     let mut tx = db.begin().await?;
     let grants_admin = sqlx::query_scalar!(
         "UPDATE invites SET uses = uses + 1
-         WHERE token_hash = ? AND expires_at > ? AND uses < max_uses
+         WHERE token_hash = ? AND expires_at > ? AND uses < max_uses AND revoked_at IS NULL
          RETURNING grants_admin",
         token_hash,
         now
@@ -124,4 +124,33 @@ pub async fn redeem(
 
     tx.commit().await?;
     Ok(user_id)
+}
+
+/// Revoke an invite (by rowid) so the link stops working. Returns false when
+/// there is no such invite or it was already revoked.
+pub async fn revoke(db: &SqlitePool, id: i64, by: i64) -> Result<bool, sqlx::Error> {
+    let now = now();
+    let mut tx = db.begin().await?;
+    let done = sqlx::query!(
+        "UPDATE invites SET revoked_at = ? WHERE rowid = ? AND revoked_at IS NULL",
+        now,
+        id
+    )
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        > 0;
+    if done {
+        sqlx::query!(
+            "INSERT INTO audit_log (user_id, action, entity, entity_id, created_at)
+             VALUES (?, 'invite_revoked', 'invite', CAST(? AS TEXT), ?)",
+            by,
+            id,
+            now
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(done)
 }

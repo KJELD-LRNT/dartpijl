@@ -53,6 +53,9 @@ pub struct LoginForm {
     csrf: String,
     email: String,
     password: String,
+    /// "Ingelogd blijven": a 30-day cookie instead of one for this browser session.
+    #[serde(default)]
+    remember: Option<String>,
 }
 
 pub async fn login(
@@ -115,7 +118,7 @@ pub async fn login(
 
     guard.success(email);
     log_attempt(&state, now, email, Some(user_id), ip, "ok").await?;
-    let cookie = start_session(&state, user_id).await?;
+    let cookie = start_session(&state, user_id, form.remember.is_some()).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
 }
 
@@ -261,7 +264,7 @@ pub async fn register(
     };
 
     tracing::info!(user_id, "new participant registered");
-    let cookie = start_session(&state, user_id).await?;
+    let cookie = start_session(&state, user_id, true).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
 }
 
@@ -369,6 +372,6 @@ pub async fn reset(
     // A new password also lifts a lockout from failed logins.
     state.login_guard.success(&target.email);
     tracing::info!(user_id, "password reset");
-    let cookie = start_session(&state, user_id).await?;
+    let cookie = start_session(&state, user_id, true).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
 }

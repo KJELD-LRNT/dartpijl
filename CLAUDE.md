@@ -33,6 +33,10 @@ plan (in Dutch) is in `docs/opzet.md`.
 
 - `src/tournament.rs`: current tournament, scoring keys + defaults, built-in
   bonus questions (seeded when a tournament is created).
+- Categories: A seeds 1–8, B 9–16, C 17–24, D 25–32, E unseeded with a Tour
+  Card, F qualifiers and debutants (`draw::category_for_seed`; in the CSV an
+  empty seed or `E` is E, `F` is F). Migration `categories_2026` moved older
+  databases over and emptied teams of tournaments that were still open.
 - `src/draw.rs`: draw CSV parsing (pure) and import into players + the full
   knock-out tree (`next_match_id`). Built-in draws (`draws/*.csv`, embedded
   with `include_str!`, listed in `draw::BUILTIN`) load with one button; a
@@ -63,6 +67,12 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/guard.rs`: in-app fail2ban (account lock after 5 failed logins, IP block
   after 20, per 15 min, in memory); attempts go into `login_log`. Inline
   scripts are blocked by the CSP: behaviour goes in `static/dartpijl.js`.
+- Admin pages extend `templates/admin/_layout.html` (grouped side menu, like
+  kwartje's settings menu); `/admin` is an overview of tiles (what needs
+  attention, then status), invites and participants live on `/admin/deelnemers`.
+  Invites can be revoked (`invites.revoked_at`).
+- Login: "Ingelogd blijven" gives a `session_days` cookie; without it the
+  cookie lasts the browser session (12 hours on the server).
 - `src/resets.rs`: password reset links made by an admin (no e-mail): one-time,
   24 hours, newest wins, ends all sessions; `/wachtwoord/{token}`.
 - `src/backup.rs`: hourly `VACUUM INTO` snapshots (`dartpijl backup` for a manual one).

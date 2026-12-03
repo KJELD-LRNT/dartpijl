@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Bonusvragen{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Bonusvragen</h1>
   <p class="muted">Wereldkampioen, finalisten, 180's, hoogste uitgooi, negendarter en de tiebreaker volgen vanzelf uit de uitslagen. "Grootste verrassing" en de rondebonusvragen vul je hier zelf in. Een antwoord dat je hier invult, gaat altijd voor.</p>
   {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}

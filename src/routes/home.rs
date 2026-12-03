@@ -33,6 +33,15 @@ struct StandingRow {
     me: bool,
 }
 
+/// A participant in the list shown before the first result: only whether
+/// the team and the bonus questions are done, never what was picked.
+struct ParticipantRow {
+    name: String,
+    team_done: bool,
+    answered: usize,
+    me: bool,
+}
+
 #[derive(Template)]
 #[template(path = "home.html")]
 struct HomePage<'a> {
@@ -43,6 +52,7 @@ struct HomePage<'a> {
     standings: Vec<StandingRow>,
     finished_matches: i64,
     session: Option<SessionNews>,
+    participants: Vec<ParticipantRow>,
 }
 
 struct UpsetView {
@@ -135,6 +145,33 @@ pub async fn index(
             }
         },
     };
+    // Before the first result there is no standings table yet; show who
+    // is in the pool instead.
+    let participants = match &current {
+        Some(t) if finished_matches == 0 => sqlx::query!(
+            r#"SELECT u.id AS "id!", u.name,
+                      COALESCE(tm.submitted_at IS NOT NULL AND tm.captain_id IS NOT NULL, 0) AS "team_done!: bool",
+                      (SELECT COUNT(*) FROM bonus_answers a
+                       JOIN bonus_questions q ON q.id = a.question_id
+                       WHERE a.user_id = u.id AND q.tournament_id = ? AND q.round IS NULL) AS "answered!: i64"
+               FROM users u
+               LEFT JOIN teams tm ON tm.user_id = u.id AND tm.tournament_id = ?
+               ORDER BY u.name COLLATE NOCASE"#,
+            t.id,
+            t.id
+        )
+        .fetch_all(&state.db)
+        .await?
+        .into_iter()
+        .map(|r| ParticipantRow {
+            me: r.id == user.id,
+            name: r.name,
+            team_done: r.team_done,
+            answered: usize::try_from(r.answered).unwrap_or(0),
+        })
+        .collect(),
+        _ => Vec::new(),
+    };
     let status = match current {
         None => None,
         Some(t) => {
@@ -170,5 +207,6 @@ pub async fn index(
         standings,
         finished_matches,
         session,
+        participants,
     })
 }

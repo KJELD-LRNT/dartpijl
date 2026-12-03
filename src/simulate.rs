@@ -70,14 +70,11 @@ fn start_time(round: i64, index: usize, count: usize) -> i64 {
 }
 
 fn draw(rng: &mut StdRng) -> Vec<DrawMatch> {
-    // Seeds 1–32 against unseeded players; categories D/E/F among the rest.
+    // Seeds 1–32 against unseeded players: Tour Card holders (E) and
+    // qualifiers (F), half and half like the real draw.
     let mut unseeded: Vec<(String, char)> = (1..=96)
         .map(|i| {
-            let category = match i % 4 {
-                0 | 1 => 'D',
-                2 => 'E',
-                _ => 'F',
-            };
+            let category = if i % 2 == 0 { 'E' } else { 'F' };
             (format!("Speler {:02}{category}", i), category)
         })
         .collect();
@@ -126,9 +123,8 @@ fn strength(seed: Option<i64>, category: char) -> f64 {
     match seed {
         Some(s) => 200.0 - 4.0 * s as f64,
         None => match category {
-            'D' => 70.0,
-            'E' => 55.0,
-            _ => 45.0,
+            'E' => 70.0,
+            _ => 50.0,
         },
     }
 }

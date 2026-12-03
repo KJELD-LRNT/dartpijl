@@ -455,8 +455,8 @@ mod tests {
             ('A', 5.0),
             ('B', 6.25),
             ('C', 7.5),
-            ('D', 10.0),
-            ('E', 12.5),
+            ('D', 8.75),
+            ('E', 10.0),
             ('F', 15.0),
         ];
         for (category, points) in expected {
@@ -729,7 +729,7 @@ mod tests {
 
     #[test]
     fn all_parts_add_up() {
-        let categories = HashMap::from([(1, 'D')]);
+        let categories = HashMap::from([(1, 'E')]);
         let matches = [result(1, 1, 1, 3, 2)];
         let champion = BonusQuestion {
             id: 3,
