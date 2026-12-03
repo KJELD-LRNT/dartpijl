@@ -32,7 +32,9 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/tournament.rs`: current tournament, scoring keys + defaults, built-in
   bonus questions (seeded when a tournament is created).
 - `src/draw.rs`: draw CSV parsing (pure) and import into players + the full
-  knock-out tree (`next_match_id`).
+  knock-out tree (`next_match_id`). Built-in draws (`draws/*.csv`, embedded
+  with `include_str!`, listed in `draw::BUILTIN`) load with one button; a
+  custom CSV can be uploaded or pasted.
 - `src/team.rs`, `src/bonus.rs`: validation as pure functions, plus persistence.
 - `src/scoring.rs`: the scoring engine, pure functions only (team, predictions,
   bonus, ranking/tiebreak, answers derived from results). Every rule has a test.

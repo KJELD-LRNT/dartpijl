@@ -11,7 +11,7 @@ publish = false
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 askama = "0.16.1"
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["multipart"] }
 axum-extra = { version = "0.12.6", features = ["cookie", "form"] }
 csv = "1.4.0"
 hex = "0.4.3"

@@ -300,3 +300,93 @@ async fn deadline_moves_bonus_questions_along() {
     // 2030-12-12 20:00 CET = 19:00 UTC
     assert_eq!(closes, vec![1_923_332_400]);
 }
+
+#[tokio::test]
+async fn builtin_draw_and_file_upload() {
+    let s = setup().await;
+    let page = send(&s.t.app, get("/admin/import", &s.admin)).await;
+    assert!(
+        page.body.contains("Loting PDC WK 2026/27 laden"),
+        "{}",
+        page.body
+    );
+    assert!(page.body.contains("enctype=\"multipart/form-data\""));
+
+    // The built-in draw replaces the sample one.
+    let reply = send(
+        &s.t.app,
+        post(
+            "/admin/import/ingebouwd/wk-2026-27",
+            &s.admin,
+            &format!("csrf={}&replace=1", s.csrf),
+        ),
+    )
+    .await;
+    assert!(
+        reply.body.contains("Loting geïmporteerd: 64 partijen"),
+        "{}",
+        reply.body
+    );
+    let littler: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM players WHERE name = 'Luke Littler' AND category = 'A'",
+    )
+    .fetch_one(&s.t.state.db)
+    .await
+    .expect("count");
+    assert_eq!(littler, 1);
+
+    let unknown = send(
+        &s.t.app,
+        post(
+            "/admin/import/ingebouwd/onbekend",
+            &s.admin,
+            &format!("csrf={}", s.csrf),
+        ),
+    )
+    .await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+
+    // Upload a CSV file (with a byte order mark, as Excel writes it).
+    let upload = |replace: bool| {
+        let boundary = "dartpijlgrens";
+        let mut body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{}\r\n",
+            s.csrf
+        );
+        if replace {
+            body += &format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"replace\"\r\n\r\n1\r\n"
+            );
+        }
+        body += &format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"loting.csv\"\r\nContent-Type: text/csv\r\n\r\n\u{feff}{}\r\n--{boundary}--\r\n",
+            sample_csv()
+        );
+        axum::http::Request::post("/admin/import/bestand")
+            .header(axum::http::header::COOKIE, &s.admin)
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(axum::body::Body::from(body))
+            .expect("request")
+    };
+    let refused = send(&s.t.app, upload(false)).await;
+    assert!(
+        refused.body.contains("Er is al een loting"),
+        "{}",
+        refused.body
+    );
+    let reply = send(&s.t.app, upload(true)).await;
+    assert!(
+        reply.body.contains("Loting geïmporteerd: 64 partijen"),
+        "{}",
+        reply.body
+    );
+    let littler: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM players WHERE name = 'Luke Littler'")
+            .fetch_one(&s.t.state.db)
+            .await
+            .expect("count");
+    assert_eq!(littler, 0, "the sample draw replaced the built-in one");
+}

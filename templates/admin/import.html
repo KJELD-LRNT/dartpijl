@@ -7,12 +7,37 @@
   {% if !has_tournament %}
   <p class="notice">Maak eerst een <a href="/admin/toernooi">toernooi</a> aan.</p>
   {% else %}
-  {% if match_count > 0 %}<p class="muted">Er staat al een loting met {{ match_count }} partijen in ronde 1.</p>{% endif %}
   {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }} <a href="/admin/spelers">Naar spelers</a></p>{% endif %}
   {% if !errors.is_empty() %}
   <div class="error" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
   {% endif %}
-  <p>Plak de loting van ronde 1 als CSV, gescheiden door puntkomma's. Eén regel per partij:</p>
+  {% if match_count > 0 %}<p class="muted">Er staat al een loting met {{ match_count }} partijen in ronde 1.</p>{% endif %}
+  {% if !open %}
+  <p class="notice">De deadline is voorbij; de loting kan niet meer worden gewijzigd.</p>
+  {% else %}
+  <p>De loting zet alle spelers met hun categorie in de poule en bouwt het hele schema. Daarna vult de automatische koppeling de speeltijden en uitslagen aan.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if has_tournament && open %}
+<section class="card">
+  <h2>Ingebouwde loting</h2>
+  <p>Deze loting zit in Dartpijl. Eén klik en alles staat klaar.</p>
+  {% for b in builtin %}
+  <form method="post" action="/admin/import/ingebouwd/{{ b.slug }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if match_count > 0 %}
+    <label class="checkbox"><input type="checkbox" name="replace" value="1"> Bestaande loting vervangen (kan alleen zolang er nog geen teams zijn gekozen)</label>
+    {% endif %}
+    <button type="submit">Loting {{ b.name }} laden</button>
+  </form>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Eigen CSV-bestand</h2>
+  <p>Voor een ander toernooi, of een loting die je zelf hebt aangepast. Eén regel per partij in ronde 1, gescheiden door puntkomma's:</p>
   <pre class="code">ronde;slot;speler1;seed1;speler2;seed2;start_at;land1;land2
 1;1;Luke Littler;1;Ryan Meikle;;2026-12-11 19:00;ENG;ENG</pre>
   <ul class="muted">
@@ -20,16 +45,30 @@
     <li><strong>seed</strong>: een getal voor reekshoofden (1–8 = A, 9–16 = B, 17–32 = C), leeg voor ongeplaatst (D), of de letter D, E of F.</li>
     <li><strong>start_at</strong> in GMT (JJJJ-MM-DD UU:MM), mag leeg. Land is optioneel.</li>
   </ul>
-  <form method="post" action="/admin/import">
+  <form method="post" action="/admin/import/bestand" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>CSV
-      <textarea name="csv" rows="14" spellcheck="false" required>{{ csv }}</textarea>
+    <label>CSV-bestand
+      <input type="file" name="file" accept=".csv,text/csv,text/plain" required>
     </label>
     {% if match_count > 0 %}
     <label class="checkbox"><input type="checkbox" name="replace" value="1"> Bestaande loting vervangen (kan alleen zolang er nog geen teams zijn gekozen)</label>
     {% endif %}
-    <button type="submit">Importeren</button>
+    <button type="submit">Bestand importeren</button>
   </form>
-  {% endif %}
+
+  <details{% if !csv.is_empty() %} open{% endif %}>
+    <summary>Of plak de CSV</summary>
+    <form method="post" action="/admin/import">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>CSV
+        <textarea name="csv" rows="14" spellcheck="false" required>{{ csv }}</textarea>
+      </label>
+      {% if match_count > 0 %}
+      <label class="checkbox"><input type="checkbox" name="replace" value="1"> Bestaande loting vervangen (kan alleen zolang er nog geen teams zijn gekozen)</label>
+      {% endif %}
+      <button type="submit" class="secondary">Geplakte CSV importeren</button>
+    </form>
+  </details>
 </section>
+{% endif %}
 {% endblock %}
