@@ -22,6 +22,12 @@ trusted_proxies = ["127.0.0.1/32"]
 # Networks that may reach /admin (Tailscale by default).
 admin_subnets = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
 
+# Also open /admin on the public address (via the reverse proxy) for anyone
+# logged in as admin. Handy from a phone without Tailscale; the admin account
+# is then protected by its password and the login protection only, so use a
+# strong, unique password. Off by default.
+# admin_public = true
+
 # Secure cookies; only set to false for local development over plain HTTP.
 cookie_secure = true
 

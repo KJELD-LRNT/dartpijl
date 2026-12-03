@@ -19,12 +19,18 @@ pub struct TestApp {
 }
 
 pub async fn test_app(peer: &str) -> TestApp {
+    test_app_with(peer, |_| {}).await
+}
+
+/// Like `test_app`, with a change to the configuration.
+pub async fn test_app_with(peer: &str, change: impl FnOnce(&mut Config)) -> TestApp {
     let pool = db::connect_in_memory().await.expect("database");
-    let config = Config {
+    let mut config = Config {
         cookie_secure: false,
         public_url: "http://dartpijl.test".to_owned(),
         ..Config::default()
     };
+    change(&mut config);
     let state = AppState::new(pool, config);
     let peer: SocketAddr = peer.parse().expect("peer address");
     let app = dartpijl::router(state.clone()).layer(MockConnectInfo(peer));

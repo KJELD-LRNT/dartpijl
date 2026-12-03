@@ -36,6 +36,13 @@ pub struct Config {
     #[serde(default = "default_admin_subnets")]
     pub admin_subnets: Vec<IpNet>,
 
+    /// Also serve `/admin` on the public address (behind the reverse proxy),
+    /// to any logged-in admin. Off by default: then only `admin_bind` and
+    /// `admin_subnets` reach it. Admin accounts then rely on their password
+    /// and the login protection alone, so give them strong passwords.
+    #[serde(default)]
+    pub admin_public: bool,
+
     /// Set the `Secure` flag on cookies. Only disable for local development.
     #[serde(default = "default_true")]
     pub cookie_secure: bool,
@@ -125,6 +132,7 @@ impl Default for Config {
             public_url: default_public_url(),
             trusted_proxies: Vec::new(),
             admin_subnets: default_admin_subnets(),
+            admin_public: false,
             cookie_secure: true,
             session_days: default_session_days(),
             backup_dir: None,

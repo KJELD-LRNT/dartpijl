@@ -89,13 +89,14 @@ impl axum::extract::FromRequestParts<AppState> for ClientIp {
 pub struct AdminListener;
 
 /// Middleware: only requests on the admin listener or from `admin_subnets`
-/// may pass. Others get a 404 so the admin area does not advertise itself.
+/// may pass, unless `admin_public` is on. Others get a 404 so the admin area
+/// does not advertise itself. `AdminUser` (is_admin) is checked either way.
 pub async fn require_admin_network(
     State(state): State<AppState>,
     req: Request,
     next: Next,
 ) -> Response {
-    if req.extensions().get::<AdminListener>().is_some() {
+    if state.config.admin_public || req.extensions().get::<AdminListener>().is_some() {
         return next.run(req).await;
     }
     let Some(peer) = peer_ip(&req) else {

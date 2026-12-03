@@ -461,3 +461,89 @@ async fn admin_reset_link_sets_a_new_password() {
     .expect("audit");
     assert_eq!(audit, 3);
 }
+
+#[tokio::test]
+async fn admin_public_opens_admin_on_the_public_address() {
+    // Default: a public address gets a 404, even for an admin.
+    let t = test_app("203.0.113.9:5000").await;
+    let token = invite(&t.state, true).await;
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let reply = send(&t.app, get("/admin", &admin)).await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+
+    // With admin_public: admins get in, participants still do not.
+    let t = test_app_with("203.0.113.9:5000", |c| c.admin_public = true).await;
+    let token = invite(&t.state, true).await;
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let reply = send(&t.app, get("/admin", &admin)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let token = invite(&t.state, false).await;
+    let piet = register(&t, &token, "piet@example.nl").await;
+    let reply = send(&t.app, get("/admin", &piet)).await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+    let reply = send(&t.app, get("/admin", "")).await;
+    assert_ne!(reply.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn admin_can_delete_a_participant_but_not_themselves() {
+    let t = test_app("100.101.102.103:5000").await;
+    let token = invite(&t.state, true).await;
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let token = invite(&t.state, false).await;
+    let piet = register(&t, &token, "piet@example.nl").await;
+    let id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE email = 'piet@example.nl'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("piet");
+    let admin_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE email = 'admin@example.nl'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("admin");
+    let csrf = csrf_value(admin.split("; ").next().expect("csrf")).to_owned();
+    let form = format!("csrf={csrf}");
+
+    let reply = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{admin_id}/verwijderen"),
+            &admin,
+            &form,
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+
+    let reply = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{id}/verwijderen"),
+            &admin,
+            &form,
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert!(reply.body.contains("is verwijderd"), "{}", reply.body);
+    assert!(!reply.body.contains("piet@example.nl"));
+    // Their session is gone too.
+    let page = send(&t.app, get("/team", &piet)).await;
+    assert_ne!(page.status, StatusCode::OK);
+    let audit: String =
+        sqlx::query_scalar("SELECT details FROM audit_log WHERE action = 'user_deleted'")
+            .fetch_one(&t.state.db)
+            .await
+            .expect("audit");
+    assert!(audit.contains("piet@example.nl"));
+
+    let reply = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{id}/verwijderen"),
+            &admin,
+            &form,
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+}

@@ -255,3 +255,44 @@ mod tests {
         assert_ne!(hash_token(&a), a);
     }
 }
+
+#[derive(Debug, thiserror::Error)]
+pub enum DeleteUserError {
+    #[error("no such user")]
+    NotFound,
+    #[error("an admin cannot delete their own account")]
+    OwnAccount,
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+/// Delete a participant and everything that is theirs (sessions, team,
+/// predictions, bonus answers, reset links: `ON DELETE CASCADE`). The audit
+/// log keeps who it was. Returns the deleted name; refresh the standings after.
+pub async fn delete_user(db: &SqlitePool, id: i64, by: i64) -> Result<String, DeleteUserError> {
+    if id == by {
+        return Err(DeleteUserError::OwnAccount);
+    }
+    let mut tx = db.begin().await?;
+    let row = sqlx::query!("SELECT name, email FROM users WHERE id = ?", id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(DeleteUserError::NotFound)?;
+    sqlx::query!("DELETE FROM users WHERE id = ?", id)
+        .execute(&mut *tx)
+        .await?;
+    let details = format!("{} <{}>", row.name, row.email);
+    let ts = now();
+    sqlx::query!(
+        "INSERT INTO audit_log (user_id, action, entity, entity_id, details, created_at)
+         VALUES (?, 'user_deleted', 'user', CAST(? AS TEXT), ?, ?)",
+        by,
+        id,
+        details,
+        ts
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(row.name)
+}

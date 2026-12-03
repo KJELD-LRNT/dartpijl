@@ -130,6 +130,19 @@ co-admins) can reach `dartpijl:443`.
 Admins open `https://dartpijl.<tailnet>.ts.net/admin`. This is a different host
 than the public URL, so you log in once more there (separate cookie).
 
+**Admin via the public address as well (optional).** Want to reach `/admin`
+through the normal domain too, e.g. from a phone without Tailscale? Add to
+`/etc/dartpijl/dartpijl.toml`:
+
+```toml
+admin_public = true
+```
+
+and `systemctl restart dartpijl`. Every logged-in admin then gets `/admin` on
+the public URL; participants still get a 403 there. The admin account is then
+protected only by its password and the login protection (§3c), so give it a
+strong, unique password. Remove the line to go back to Tailscale only.
+
 ## 3. Public access
 
 ### 3a. Pangolin with Newt in the LXC (recommended)

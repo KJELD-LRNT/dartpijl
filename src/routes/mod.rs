@@ -134,6 +134,7 @@ pub fn router(state: AppState) -> Router {
         .route("/invites", post(admin::create_invite))
         .route("/invites/{id}/intrekken", post(admin::revoke_invite))
         .route("/deelnemers/{id}/wachtwoord", post(admin::reset_link))
+        .route("/deelnemers/{id}/verwijderen", post(admin::delete_user))
         .route(
             "/toernooi",
             get(admin::setup::tournament_form).post(admin::setup::save_tournament),

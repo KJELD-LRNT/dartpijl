@@ -31,6 +31,11 @@ struct UserRow {
     email: String,
     is_admin: bool,
     created_at: String,
+    has_team: bool,
+    predictions: i64,
+    /// Start of the newest session, empty when never logged in since.
+    last_login: String,
+    me: bool,
 }
 
 struct InviteRow {
@@ -76,27 +81,37 @@ struct ParticipantsPage<'a> {
     new_invite_link: Option<String>,
     /// (name, link) of a freshly made password reset link.
     new_reset_link: Option<(String, String)>,
+    notice: Option<String>,
 }
 
-async fn load_dashboard(
+async fn load_participants<'a>(
     state: &AppState,
-    user: &User,
-    csrf: &CsrfToken,
-    new_invite_link: Option<String>,
-    new_reset_link: Option<(String, String)>,
-) -> AppResult<Response> {
+    user: &'a User,
+    csrf: &'a CsrfToken,
+) -> AppResult<ParticipantsPage<'a>> {
+    // What each participant has entered, so the admin can tell which of two
+    // double registrations is the one in use.
     let users = sqlx::query!(
-        r#"SELECT id AS "id!", name, email, is_admin, created_at FROM users ORDER BY name"#
+        r#"SELECT u.id AS "id!", u.name, u.email, u.is_admin, u.created_at,
+                  EXISTS (SELECT 1 FROM teams t WHERE t.user_id = u.id
+                          AND t.submitted_at IS NOT NULL) AS "has_team!: bool",
+                  (SELECT COUNT(*) FROM predictions p WHERE p.user_id = u.id) AS "predictions!: i64",
+                  (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS "last_login?: i64"
+           FROM users u ORDER BY u.name COLLATE NOCASE, u.created_at"#
     )
     .fetch_all(&state.db)
     .await?
     .into_iter()
     .map(|r| UserRow {
+        me: r.id == user.id,
         id: r.id,
         name: r.name,
         email: r.email,
         is_admin: r.is_admin,
         created_at: format_dutch(r.created_at),
+        has_team: r.has_team,
+        predictions: r.predictions,
+        last_login: r.last_login.map(format_dutch).unwrap_or_default(),
     })
     .collect();
 
@@ -120,14 +135,28 @@ async fn load_dashboard(
     })
     .collect();
 
-    render(&ParticipantsPage {
+    Ok(ParticipantsPage {
         user: Some(user),
         csrf: csrf.value(),
         users,
         invites,
-        new_invite_link,
-        new_reset_link,
+        new_invite_link: None,
+        new_reset_link: None,
+        notice: None,
     })
+}
+
+async fn load_dashboard(
+    state: &AppState,
+    user: &User,
+    csrf: &CsrfToken,
+    new_invite_link: Option<String>,
+    new_reset_link: Option<(String, String)>,
+) -> AppResult<Response> {
+    let mut page = load_participants(state, user, csrf).await?;
+    page.new_invite_link = new_invite_link;
+    page.new_reset_link = new_reset_link;
+    render(&page)
 }
 
 pub async fn participants(
@@ -405,6 +434,40 @@ pub async fn revoke_invite(
     }
     tracing::info!(invite = id, by = user.id, "invite revoked");
     Ok(axum::response::Redirect::to("/admin/deelnemers").into_response())
+}
+
+#[derive(Deserialize)]
+pub struct DeleteUserForm {
+    csrf: String,
+}
+
+/// Delete a participant (e.g. a double registration) with all their entries.
+pub async fn delete_user(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    csrf: CsrfToken,
+    Path(id): Path<i64>,
+    Form(form): Form<DeleteUserForm>,
+) -> AppResult<Response> {
+    csrf.verify(&form.csrf)?;
+    match crate::auth::delete_user(&state.db, id, user.id).await {
+        Ok(name) => {
+            tracing::info!(user_id = id, by = user.id, "participant deleted");
+            if let Some(t) = tournament::current(&state.db).await? {
+                crate::standings::refresh(&state.db, t.id).await?;
+            }
+            let mut page = load_participants(&state, &user, &csrf).await?;
+            page.notice = Some(format!(
+                "{name} is verwijderd, met team, voorspellingen en bonusantwoorden."
+            ));
+            render(&page)
+        }
+        Err(crate::auth::DeleteUserError::NotFound) => Err(AppError::NotFound),
+        Err(crate::auth::DeleteUserError::OwnAccount) => Err(AppError::BadRequest(
+            "Je kunt je eigen account niet verwijderen.".to_owned(),
+        )),
+        Err(crate::auth::DeleteUserError::Database(e)) => Err(e.into()),
+    }
 }
 
 #[derive(Deserialize)]

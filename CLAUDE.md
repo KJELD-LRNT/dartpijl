@@ -27,7 +27,8 @@ plan (in Dutch) is in `docs/opzet.md`.
 - Templates link `/static/dartpijl.css?v={{ crate::routes::asset_version() }}` (and the same for the
   script): a content hash, cached as immutable, so an update never leaves a stale stylesheet.
 - `/admin` is guarded twice: `net::require_admin_network` (Tailscale subnets,
-  proxy-aware client IP) and the `AdminUser` extractor (`is_admin`).
+  proxy-aware client IP; skipped when `admin_public = true`) and the
+  `AdminUser` extractor (`is_admin`).
 
 ## Layout
 
@@ -70,7 +71,8 @@ plan (in Dutch) is in `docs/opzet.md`.
 - Admin pages extend `templates/admin/_layout.html` (grouped side menu, like
   kwartje's settings menu); `/admin` is an overview of tiles (what needs
   attention, then status), invites and participants live on `/admin/deelnemers`.
-  Invites can be revoked (`invites.revoked_at`).
+  Invites can be revoked (`invites.revoked_at`); participants can be deleted
+  (`auth::delete_user`, cascades, audit `user_deleted`, then standings refresh).
 - Login: "Ingelogd blijven" gives a `session_days` cookie; without it the
   cookie lasts the browser session (12 hours on the server).
 - `src/resets.rs`: password reset links made by an admin (no e-mail): one-time,
