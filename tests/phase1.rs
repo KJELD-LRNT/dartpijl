@@ -48,7 +48,7 @@ async fn import_builds_the_knockout_tree() {
             .expect("final");
     assert_eq!(final_next, None);
     // Categories from seeds and letters.
-    for (category, count) in [("A", 8), ("B", 8), ("C", 16), ("E", 22), ("F", 21)] {
+    for (category, count) in [("A", 8), ("B", 8), ("C", 8), ("D", 8), ("E", 75), ("F", 21)] {
         assert_eq!(
             players_in(&s.t, category).await.len(),
             count,

@@ -130,7 +130,9 @@ pub fn router(state: AppState) -> Router {
 
     let admin_routes = Router::new()
         .route("/", get(admin::dashboard))
+        .route("/deelnemers", get(admin::participants))
         .route("/invites", post(admin::create_invite))
+        .route("/invites/{id}/intrekken", post(admin::revoke_invite))
         .route("/deelnemers/{id}/wachtwoord", post(admin::reset_link))
         .route(
             "/toernooi",

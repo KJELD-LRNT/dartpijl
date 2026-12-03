@@ -35,7 +35,7 @@
     </nav>
     {% endif %}
   </header>
-  <main>
+  <main{% block main_attrs %}{% endblock %}>
     {% block content %}{% endblock %}
   </main>
   <footer>WK Darts 2026/27 · Alexandra Palace · <a href="https://github.com/KJELD-LRNT/dartpijl">Broncode</a> (AGPL-3.0)</footer>

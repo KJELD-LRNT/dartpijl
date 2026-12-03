@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Inlogpogingen{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Inlogpogingen</h1>
   <p>Na 5 mislukte pogingen op één account gaat dat account 15 minuten op slot. Na 20 mislukte pogingen vanaf één IP-adres wordt dat adres 15 minuten geweerd. Een herstart van de service heft alle blokkades direct op.</p>
   <div class="table-wrap"><table>

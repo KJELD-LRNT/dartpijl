@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Loting importeren{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Loting importeren</h1>
   {% if !has_tournament %}
   <p class="notice">Maak eerst een <a href="/admin/toernooi">toernooi</a> aan.</p>
@@ -42,7 +41,7 @@
 1;1;Luke Littler;1;Ryan Meikle;;2026-12-11 19:00;ENG;ENG</pre>
   <ul class="muted">
     <li><strong>slot</strong> 1 t/m 64, in de volgorde van het schema (slot 1 en 2 spelen in ronde 2 tegen elkaar, enz.).</li>
-    <li><strong>seed</strong>: een getal voor reekshoofden (1–8 = A, 9–16 = B, 17–32 = C), leeg voor ongeplaatst (D), of de letter D, E of F.</li>
+    <li><strong>seed</strong>: een getal voor reekshoofden (1–8 = A, 9–16 = B, 17–24 = C, 25–32 = D), leeg of E voor ongeplaatst met Tour Card, of F voor kwalificanten en debutanten.</li>
     <li><strong>start_at</strong> in GMT (JJJJ-MM-DD UU:MM), mag leeg. Land is optioneel.</li>
   </ul>
   <form method="post" action="/admin/import/bestand" enctype="multipart/form-data">

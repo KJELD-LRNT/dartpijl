@@ -1,0 +1,5 @@
+<article class="tile{% if !t.tone.is_empty() %} {{ t.tone }}{% endif %}">
+    <small class="tile-label">{{ t.label }}</small>
+    <p class="tile-value">{{ t.value }}</p>
+    <small>{{ t.note }} · <a href="{{ t.href }}">{{ t.link }}</a></small>
+  </article>

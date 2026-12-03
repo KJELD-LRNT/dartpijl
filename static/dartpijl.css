@@ -84,7 +84,6 @@ legend { font-weight: 700; padding: 0 4px; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border); }
 .badge.open { color: var(--accent); border-color: var(--accent); }
 .badge.closed { color: var(--danger); border-color: var(--danger); }
-.admin-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .checklist { padding-left: 0; list-style: none; display: grid; gap: 6px; }
 .checklist li::before { margin-right: 8px; }
 .checklist .done::before { content: "✓"; color: var(--accent); font-weight: 700; }
@@ -275,3 +274,51 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 [id] { scroll-margin-top: 72px; }
 .rules td, .rules th { white-space: normal; }
 .rules td.num, .rules th.num { white-space: nowrap; }
+
+/* Home: participants before the first result */
+.participants { list-style: none; margin: 0; padding: 0; }
+.participants li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.participants li:last-child { border-bottom: 0; }
+.participants li.me .participant-name { font-weight: 700; }
+.participant-status { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: 0.78rem; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; color: var(--muted); white-space: nowrap; }
+.pill.done { color: var(--good); border-color: var(--good); }
+
+/* Admin: a second menu next to the content, grouped (like kwartje's settings) */
+main.wide { max-width: 1180px; }
+.admin { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 28px; align-items: start; }
+.admin-nav { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 2px; }
+.admin-nav .side-group { margin: 16px 8px 4px; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.admin-nav a { padding: 7px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 0.95rem; }
+.admin-nav a:hover { background: var(--surface); }
+.admin-nav a[aria-current=page] { background: var(--surface); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.admin-nav .admin-home { font-weight: 700; }
+.admin-body { min-width: 0; }
+.admin-body > .card:first-child, .admin-body > .page-head:first-child { margin-top: 0; }
+.page-head { margin: 4px 0 18px; }
+.page-head h1 { margin: 0; }
+.page-head p { margin: 4px 0 0; }
+.section-title { text-transform: uppercase; letter-spacing: .06em; font-size: 0.8rem; font-weight: 800; color: var(--muted); margin: 20px 0 10px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 14px; margin-bottom: 8px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.tile-label { text-transform: uppercase; letter-spacing: .05em; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.tile-value { font-family: var(--display, inherit); font-size: 1.7rem; font-weight: 800; line-height: 1.15; margin: 2px 0; }
+.tile small { line-height: 1.45; }
+.tile.attention { border-left: 4px solid #f5c542; }
+.tile.alarm { border-left: 4px solid var(--danger); }
+.tile.alarm .tile-value { color: var(--danger); }
+.tile.good { border-left: 4px solid var(--good); }
+@media (max-width: 760px) {
+  .admin { grid-template-columns: 1fr; gap: 12px; }
+  .admin-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
+  .admin-nav .side-group { display: none; }
+  .admin-nav a { border: 1px solid var(--border); background: var(--surface); font-size: 0.85rem; white-space: nowrap; padding: 6px 12px; border-radius: 999px; }
+  .admin-nav a[aria-current=page] { box-shadow: none; border-color: var(--accent); }
+}
+
+/* Home: "Zo werkt het" next to the welcome */
+.welcome-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.welcome-head h1 { margin: 0; }
+a.button { display: inline-block; padding: 8px 16px; border-radius: 999px; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--accent-text); }
+a.button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+a.button.secondary:hover { border-color: var(--accent); }

@@ -37,7 +37,7 @@
     </tbody>
   </table></div>
   <div class="example">
-    <p><strong>Voorbeeld.</strong> Je hebt een speler uit categorie D (×{{ examples.d_factor }}). Hij wint in ronde 1 en ronde 2 en ligt er in ronde 3 uit:</p>
+    <p><strong>Voorbeeld.</strong> Je hebt een ongeplaatste speler uit categorie E (×{{ examples.d_factor }}). Hij wint in ronde 1 en ronde 2 en ligt er in ronde 3 uit:</p>
     <p>({{ examples.r1 }} + {{ examples.r2 }}) × {{ examples.d_factor }} = <strong>{{ examples.team_normal }} punten</strong>. Was hij je aanvoerder ({{ examples.r1 }} × {{ examples.d_factor }} × {{ examples.c1 }} + {{ examples.r2 }} × {{ examples.d_factor }} × {{ examples.c2 }}), dan is dat <strong>{{ examples.team_captain }} punten</strong>.</p>
   </div>
   <p>Je team kun je zo vaak aanpassen als je wilt tot de deadline{% if let Some(d) = deadline %} ({{ d }}){% endif %}. Daarna ligt het vast voor het hele toernooi.</p>

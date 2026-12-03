@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Export{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Export (CSV)</h1>
   <p class="muted">Puntkomma-gescheiden, opent direct in Excel. Wachtwoorden, tokens en sessies worden niet geëxporteerd.</p>
   <p><a href="/admin/export/klassement.csv"><strong>Klassement</strong></a></p>

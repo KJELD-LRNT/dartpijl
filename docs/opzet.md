@@ -70,7 +70,9 @@ Alle getallen hieronder zijn een voorstel. Ze staan in een `scoring`-tabel per t
 | Halve finale | 40 | ×4 |
 | Finale (wereldkampioen) | 60 | ×4 |
 
-Categoriefactor op de basispunten: A ×1, B ×1,25, C ×1,5, D ×2, E ×2,5, F ×3.
+Categorie-indeling (vanaf v0.1.4, meer keus onder de reekshoofden 17–32): A = reekshoofden 1–8, B = 9–16, C = 17–24, D = 25–32, E = ongeplaatst met Tour Card, F = kwalificanten en debutanten.
+
+Categoriefactor op de basispunten: A ×1, B ×1,25, C ×1,5, D ×1,75, E ×2, F ×3.
 
 **Per partij:** juiste winnaar 2 punten, exacte setstand +3, joker verdubbelt (1 per ronde).
 
@@ -236,7 +238,7 @@ Het plan heeft 9 dagen tot de eerste pijl. De invites gaan uiterlijk zondag 6 de
 1. Hoeveel deelnemers verwacht je ongeveer, en is het één poule of later ook werk/vrienden apart?
 2. Op welk (sub)domein komt de app, en via Pangolin of Caddy?
 3. Wie zijn naast jou admin en mogen uitslagen invoeren?
-4. Akkoord met de categorie-indeling A = seeds 1–8, B = 9–16, C = 17–32, D = ongeplaatst met Tour Card, E = Tour-kwalificanten, F = regionale kwalificanten?
+4. ~~Akkoord met de categorie-indeling A = seeds 1–8, B = 9–16, C = 17–32, D = ongeplaatst met Tour Card, E = Tour-kwalificanten, F = regionale kwalificanten?~~ Gewijzigd in v0.1.4: C = 17–24, D = 25–32, E = ongeplaatst met Tour Card, F = alle kwalificanten en debutanten.
 5. Is er een inleg of prijs? Zo ja, dan bijhouden in de app of daarbuiten?
 6. Teamgrootte 12 (2 per categorie) of groter, zoals Scorito met 20?
 

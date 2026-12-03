@@ -64,11 +64,25 @@ pub fn burn_password_check(password: &str) {
 // ---------------------------------------------------------------------------
 
 /// Create a session for `user_id` and return the cookie to set.
-pub async fn start_session(state: &AppState, user_id: i64) -> Result<Cookie<'static>, sqlx::Error> {
+/// How long a session lasts when "ingelogd blijven" is off: the cookie goes
+/// when the browser closes, and the server forgets it after half a day.
+const SHORT_SESSION_SECS: i64 = 12 * 3600;
+
+/// Start a session. With `remember` the cookie and the session last
+/// `session_days` (30 by default); without it, until the browser closes.
+pub async fn start_session(
+    state: &AppState,
+    user_id: i64,
+    remember: bool,
+) -> Result<Cookie<'static>, sqlx::Error> {
     let token = random_token();
     let id = hash_token(&token);
     let created_at = now();
-    let expires_at = created_at + state.config.session_days * DAY;
+    let expires_at = if remember {
+        created_at + state.config.session_days * DAY
+    } else {
+        created_at + SHORT_SESSION_SECS
+    };
     sqlx::query!(
         "INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
         id,
@@ -79,13 +93,18 @@ pub async fn start_session(state: &AppState, user_id: i64) -> Result<Cookie<'sta
     .execute(&state.db)
     .await?;
 
-    Ok(Cookie::build((SESSION_COOKIE, token))
+    let cookie = Cookie::build((SESSION_COOKIE, token))
         .path("/")
         .http_only(true)
         .secure(state.config.cookie_secure)
-        .same_site(SameSite::Lax)
-        .max_age(time::Duration::days(state.config.session_days))
-        .build())
+        .same_site(SameSite::Lax);
+    Ok(if remember {
+        cookie
+            .max_age(time::Duration::days(state.config.session_days))
+            .build()
+    } else {
+        cookie.build()
+    })
 }
 
 pub async fn end_session(db: &SqlitePool, jar: &CookieJar) -> Result<(), sqlx::Error> {

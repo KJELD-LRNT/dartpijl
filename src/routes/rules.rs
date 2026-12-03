@@ -94,7 +94,8 @@ fn examples(s: &Scoring) -> Examples {
         s.get("team.captain_multiplier.1"),
         s.get("team.captain_multiplier.2"),
     );
-    let d = s.get("team.category_factor.D");
+    // The example player is unseeded with a Tour Card: category E.
+    let d = s.get("team.category_factor.E");
     let win = s.get("prediction.correct_winner") + s.get("prediction.exact_score");
     Examples {
         team_normal: format_number((r1 + r2) * d),
@@ -205,7 +206,7 @@ mod tests {
     #[test]
     fn examples_follow_the_default_rules() {
         let e = examples(&Scoring::defaults());
-        // Category D (×2) wins round 1 (5) and 2 (10): 30; as captain ×3: 90.
+        // Category E (×2) wins round 1 (5) and 2 (10): 30; as captain ×3: 90.
         assert_eq!(e.team_normal, "30");
         assert_eq!(e.team_captain, "90");
         // Winner 2 + exact 3 = 5; joker ×2 = 10.

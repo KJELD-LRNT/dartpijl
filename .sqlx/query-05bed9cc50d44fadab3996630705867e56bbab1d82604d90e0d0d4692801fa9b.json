@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO audit_log (user_id, action, entity, entity_id, created_at)\n             VALUES (?, 'invite_revoked', 'invite', CAST(? AS TEXT), ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "05bed9cc50d44fadab3996630705867e56bbab1d82604d90e0d0d4692801fa9b"
+}

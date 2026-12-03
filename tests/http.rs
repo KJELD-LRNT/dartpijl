@@ -101,7 +101,18 @@ async fn admin_via_tailscale_can_create_invites() {
     let token = invite(&t.state, true).await;
     let cookies = register(&t, &token, "admin@example.nl").await;
 
-    let dashboard = send(&t.app, get("/admin", &cookies)).await;
+    // The overview points at what needs doing first.
+    let overview = send(&t.app, get("/admin", &cookies)).await;
+    assert_eq!(overview.status, StatusCode::OK);
+    assert!(
+        overview.body.contains("Aandacht nodig"),
+        "{}",
+        overview.body
+    );
+    assert!(overview.body.contains("toernooi aanmaken"));
+    assert!(overview.body.contains("class=\"admin-nav\""));
+
+    let dashboard = send(&t.app, get("/admin/deelnemers", &cookies)).await;
     assert_eq!(dashboard.status, StatusCode::OK);
     assert!(dashboard.body.contains("Uitnodiging maken"));
 
@@ -113,6 +124,49 @@ async fn admin_via_tailscale_can_create_invites() {
     let created = send(&t.app, post("/admin/invites", &cookies, &form)).await;
     assert_eq!(created.status, StatusCode::OK);
     assert!(created.body.contains("http://dartpijl.test/invite/"));
+
+    // Revoking the link stops it working at once.
+    let start = created.body.find("/invite/").expect("link") + "/invite/".len();
+    let new_token: String = created.body[start..]
+        .chars()
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
+    assert!(
+        dartpijl::invites::is_valid(&t.state.db, &new_token)
+            .await
+            .expect("valid")
+    );
+    let id: i64 = sqlx::query_scalar("SELECT rowid FROM invites WHERE note = 'werk'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("invite");
+    let form = format!("csrf={}", csrf_value(csrf_cookie));
+    let revoked = send(
+        &t.app,
+        post(&format!("/admin/invites/{id}/intrekken"), &cookies, &form),
+    )
+    .await;
+    assert_eq!(revoked.status, StatusCode::SEE_OTHER);
+    assert!(
+        !dartpijl::invites::is_valid(&t.state.db, &new_token)
+            .await
+            .expect("valid")
+    );
+    let page = send(&t.app, get(&format!("/invite/{new_token}"), "")).await;
+    assert!(
+        !page.body.contains("name=\"password_confirm\""),
+        "{}",
+        page.body
+    );
+    let list = send(&t.app, get("/admin/deelnemers", &cookies)).await;
+    assert!(list.body.contains("ingetrokken"));
+    // A second revoke finds nothing to do.
+    let again = send(
+        &t.app,
+        post(&format!("/admin/invites/{id}/intrekken"), &cookies, &form),
+    )
+    .await;
+    assert_eq!(again.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

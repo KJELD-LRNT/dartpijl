@@ -13,10 +13,10 @@ pub fn category_description(category: char) -> &'static str {
     match category {
         'A' => "Reekshoofden 1–8",
         'B' => "Reekshoofden 9–16",
-        'C' => "Reekshoofden 17–32",
-        'D' => "Ongeplaatst, met Tour Card",
-        'E' => "Tour-kwalificanten",
-        'F' => "Regionale kwalificanten en debutanten",
+        'C' => "Reekshoofden 17–24",
+        'D' => "Reekshoofden 25–32",
+        'E' => "Ongeplaatst, met Tour Card",
+        'F' => "Kwalificanten en debutanten",
         _ => "",
     }
 }
@@ -98,8 +98,8 @@ pub const SCORING_DEFAULTS: &[ScoringDefault] = &[
     d("team.category_factor.A", "Categoriefactor A (×)", 1.0),
     d("team.category_factor.B", "Categoriefactor B (×)", 1.25),
     d("team.category_factor.C", "Categoriefactor C (×)", 1.5),
-    d("team.category_factor.D", "Categoriefactor D (×)", 2.0),
-    d("team.category_factor.E", "Categoriefactor E (×)", 2.5),
+    d("team.category_factor.D", "Categoriefactor D (×)", 1.75),
+    d("team.category_factor.E", "Categoriefactor E (×)", 2.0),
     d("team.category_factor.F", "Categoriefactor F (×)", 3.0),
     d(
         "prediction.correct_winner",

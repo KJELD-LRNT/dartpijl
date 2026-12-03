@@ -55,6 +55,7 @@ The 2026/27 edition runs from 11 December 2026 to 3 January 2027 (128 players,
 ### 🎯 Team
 - 12 players in six categories, 2 per category, plus a captain
 - Points per round a player survives, from 5 (round 1) to 60 (the title)
+- Seeds in four groups of 8 (1–8, 9–16, 17–24, 25–32), then unseeded Tour Card holders and qualifiers
 - Category factor ×1 to ×3, captain ×3 (×4 from the quarter-finals)
 - Teams lock at the first match; other teams become visible after that
 

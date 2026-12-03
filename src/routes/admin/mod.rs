@@ -12,7 +12,7 @@ pub mod sync;
 use askama::Template;
 use axum::Form;
 use axum::extract::{Path, State};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
 use super::render;
@@ -34,28 +34,43 @@ struct UserRow {
 }
 
 struct InviteRow {
+    id: i64,
     note: String,
     uses: i64,
     max_uses: i64,
     grants_admin: bool,
     expires_at: String,
+    /// Not usable any more: expired, used up or revoked.
     expired: bool,
+    revoked: bool,
 }
 
-struct TournamentSummary {
-    name: String,
-    deadline: String,
-    open: bool,
-    players: i64,
-    teams: i64,
+/// One tile on the admin overview: a number with a short explanation, a
+/// link, and a tone (`""`, `"good"`, `"attention"` or `"alarm"`).
+struct Tile {
+    label: &'static str,
+    value: String,
+    note: String,
+    href: &'static str,
+    link: &'static str,
+    tone: &'static str,
 }
 
 #[derive(Template)]
-#[template(path = "admin/dashboard.html")]
-struct DashboardPage<'a> {
+#[template(path = "admin/overview.html")]
+struct OverviewPage<'a> {
     user: Option<&'a User>,
     csrf: &'a str,
-    tournament: Option<TournamentSummary>,
+    tournament_name: Option<String>,
+    attention: Vec<Tile>,
+    status: Vec<Tile>,
+}
+
+#[derive(Template)]
+#[template(path = "admin/participants.html")]
+struct ParticipantsPage<'a> {
+    user: Option<&'a User>,
+    csrf: &'a str,
     users: Vec<UserRow>,
     invites: Vec<InviteRow>,
     new_invite_link: Option<String>,
@@ -87,48 +102,27 @@ async fn load_dashboard(
 
     let now = now();
     let invites = sqlx::query!(
-        "SELECT note, uses, max_uses, grants_admin, expires_at FROM invites ORDER BY created_at DESC LIMIT 50"
+        r#"SELECT rowid AS "id!: i64", note, uses, max_uses, grants_admin, expires_at, revoked_at
+           FROM invites ORDER BY created_at DESC LIMIT 50"#
     )
     .fetch_all(&state.db)
     .await?
     .into_iter()
     .map(|r| InviteRow {
+        id: r.id,
+        revoked: r.revoked_at.is_some(),
         note: r.note.unwrap_or_default(),
         uses: r.uses,
         max_uses: r.max_uses,
         grants_admin: r.grants_admin,
         expires_at: format_dutch(r.expires_at),
-        expired: r.expires_at <= now || r.uses >= r.max_uses,
+        expired: r.expires_at <= now || r.uses >= r.max_uses || r.revoked_at.is_some(),
     })
     .collect();
 
-    let tournament = match tournament::current(&state.db).await? {
-        Some(t) => {
-            let players =
-                sqlx::query_scalar!("SELECT COUNT(*) FROM players WHERE tournament_id = ?", t.id)
-                    .fetch_one(&state.db)
-                    .await?;
-            let teams = sqlx::query_scalar!(
-                "SELECT COUNT(*) FROM teams WHERE tournament_id = ? AND submitted_at IS NOT NULL",
-                t.id
-            )
-            .fetch_one(&state.db)
-            .await?;
-            Some(TournamentSummary {
-                open: t.is_open(),
-                deadline: format_dutch(t.deadline_at),
-                name: t.name,
-                players,
-                teams,
-            })
-        }
-        None => None,
-    };
-
-    render(&DashboardPage {
+    render(&ParticipantsPage {
         user: Some(user),
         csrf: csrf.value(),
-        tournament,
         users,
         invites,
         new_invite_link,
@@ -136,12 +130,219 @@ async fn load_dashboard(
     })
 }
 
-pub async fn dashboard(
+pub async fn participants(
     State(state): State<AppState>,
     AdminUser(user): AdminUser,
     csrf: CsrfToken,
 ) -> AppResult<Response> {
     load_dashboard(&state, &user, &csrf, None, None).await
+}
+
+fn plural(n: i64, one: &str, many: &str) -> String {
+    if n == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{n} {many}")
+    }
+}
+
+/// `/admin`: what needs doing, then how things stand.
+pub async fn dashboard(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    csrf: CsrfToken,
+) -> AppResult<Response> {
+    let ts = now();
+    let mut attention = Vec::new();
+    let mut status = Vec::new();
+    let Some(t) = tournament::current(&state.db).await? else {
+        attention.push(Tile {
+            label: "Toernooi",
+            value: "Nog niet aangemaakt".to_owned(),
+            note: "Begin hier: maak het toernooi aan en laad daarna de loting.".to_owned(),
+            href: "/admin/toernooi",
+            link: "toernooi aanmaken",
+            tone: "alarm",
+        });
+        return render(&OverviewPage {
+            user: Some(&user),
+            csrf: csrf.value(),
+            tournament_name: None,
+            attention,
+            status,
+        });
+    };
+
+    let c = sqlx::query!(
+        r#"SELECT
+             (SELECT COUNT(*) FROM players WHERE tournament_id = ?1) AS "players!: i64",
+             (SELECT COUNT(*) FROM users) AS "users!: i64",
+             (SELECT COUNT(*) FROM teams WHERE tournament_id = ?1
+                AND submitted_at IS NOT NULL AND captain_id IS NOT NULL) AS "teams!: i64",
+             (SELECT COUNT(*) FROM matches WHERE tournament_id = ?1
+                AND player1_id IS NOT NULL AND player2_id IS NOT NULL
+                AND start_at IS NULL AND status != 'finished') AS "unscheduled!: i64",
+             (SELECT COUNT(*) FROM matches WHERE tournament_id = ?1
+                AND player1_id IS NOT NULL AND player2_id IS NOT NULL
+                AND start_at < ?2 - 3 * 3600 AND status != 'finished') AS "overdue!: i64",
+             (SELECT COUNT(*) FROM matches WHERE tournament_id = ?1
+                AND status = 'finished') AS "finished!: i64",
+             (SELECT COUNT(*) FROM matches WHERE tournament_id = ?1) AS "matches!: i64",
+             (SELECT COUNT(*) FROM invites WHERE revoked_at IS NULL
+                AND expires_at > ?2 AND uses < max_uses) AS "invites!: i64",
+             (SELECT COUNT(*) FROM sync_log WHERE level != 'info'
+                AND created_at > ?2 - 86400) AS "warnings!: i64""#,
+        t.id,
+        ts
+    )
+    .fetch_one(&state.db)
+    .await?;
+
+    // Deadline
+    let open = t.is_open();
+    let hours_left = (t.deadline_at - ts) / 3600;
+    status.push(Tile {
+        label: "Deadline teams en bonus",
+        value: if open {
+            if hours_left >= 48 {
+                plural(hours_left / 24, "dag", "dagen")
+            } else {
+                plural(hours_left.max(0), "uur", "uur")
+            }
+        } else {
+            "Op slot".to_owned()
+        },
+        note: format_dutch(t.deadline_at),
+        href: "/admin/toernooi",
+        link: "toernooi",
+        tone: if open && hours_left < 48 {
+            "attention"
+        } else {
+            ""
+        },
+    });
+
+    if c.players == 0 {
+        attention.push(Tile {
+            label: "Loting",
+            value: "Nog niet geladen".to_owned(),
+            note: "Zonder loting kan niemand een team kiezen.".to_owned(),
+            href: "/admin/import",
+            link: "loting laden",
+            tone: "alarm",
+        });
+    }
+    let missing = c.users - c.teams;
+    let teams_tile = Tile {
+        label: "Teams ingediend",
+        value: format!("{} van {}", c.teams, c.users),
+        note: if missing > 0 && open {
+            format!(
+                "{} nog zonder team",
+                plural(missing, "deelnemer", "deelnemers")
+            )
+        } else {
+            "deelnemers".to_owned()
+        },
+        href: "/admin/deelnemers",
+        link: "deelnemers",
+        tone: if missing > 0 && open && hours_left < 48 {
+            "attention"
+        } else if missing == 0 && c.users > 0 {
+            "good"
+        } else {
+            ""
+        },
+    };
+    if teams_tile.tone == "attention" {
+        attention.push(teams_tile);
+    } else {
+        status.push(teams_tile);
+    }
+    if c.unscheduled > 0 && c.players > 0 {
+        attention.push(Tile {
+            label: "Zonder starttijd",
+            value: plural(c.unscheduled, "partij", "partijen"),
+            note: "Gaan pas op slot als er een starttijd is; de sync vult ze aan zodra de bron ze heeft."
+                .to_owned(),
+            href: "/admin/uitslagen",
+            link: "uitslagen en tijden",
+            tone: if t.start_at - ts < 2 * 86400 {
+                "alarm"
+            } else {
+                "attention"
+            },
+        });
+    }
+    if c.overdue > 0 {
+        attention.push(Tile {
+            label: "Uitslag ontbreekt",
+            value: plural(c.overdue, "partij", "partijen"),
+            note: "Meer dan 3 uur geleden begonnen, nog geen uitslag.".to_owned(),
+            href: "/admin/uitslagen",
+            link: "uitslagen invoeren",
+            tone: "alarm",
+        });
+    }
+    if c.warnings > 0 {
+        attention.push(Tile {
+            label: "Meldingen van de sync",
+            value: c.warnings.to_string(),
+            note: "in de afgelopen 24 uur".to_owned(),
+            href: "/admin/sync",
+            link: "bekijken",
+            tone: "attention",
+        });
+    }
+
+    status.push(Tile {
+        label: "Uitslagen",
+        value: format!("{} van {}", c.finished, c.matches),
+        note: "partijen gespeeld".to_owned(),
+        href: "/admin/uitslagen",
+        link: "uitslagen",
+        tone: "",
+    });
+    let remaining = crate::sync::state_get(&state.db, "remaining").await?;
+    let last_run = crate::sync::state_get(&state.db, "last_run")
+        .await?
+        .and_then(|v| v.parse::<i64>().ok());
+    status.push(Tile {
+        label: "Automatische uitslagen",
+        value: if state.sync.is_some() {
+            "Aan".to_owned()
+        } else {
+            "Uit".to_owned()
+        },
+        note: match (state.sync.is_some(), last_run) {
+            (false, _) => "Geen API-sleutel; je voert uitslagen zelf in.".to_owned(),
+            (true, None) => "Nog niet gedraaid.".to_owned(),
+            (true, Some(at)) => format!(
+                "Laatst {} · {} verzoeken over",
+                format_dutch(at),
+                remaining.as_deref().unwrap_or("?")
+            ),
+        },
+        href: "/admin/sync",
+        link: "sync",
+        tone: if state.sync.is_some() { "good" } else { "" },
+    });
+    status.push(Tile {
+        label: "Open uitnodigingen",
+        value: c.invites.to_string(),
+        note: "links die nog werken".to_owned(),
+        href: "/admin/deelnemers",
+        link: "uitnodigen",
+        tone: "",
+    });
+
+    render(&OverviewPage {
+        user: Some(&user),
+        csrf: csrf.value(),
+        tournament_name: Some(t.name),
+        attention,
+        status,
+    })
 }
 
 #[derive(Deserialize)]
@@ -182,6 +383,28 @@ pub async fn create_invite(
     .await?;
     let link = format!("{}/invite/{}", state.config.public_url, token);
     load_dashboard(&state, &user, &csrf, Some(link), None).await
+}
+
+#[derive(Deserialize)]
+pub struct RevokeForm {
+    csrf: String,
+}
+
+/// Revoke an invite link: it stops working at once. Accounts already made
+/// with it stay.
+pub async fn revoke_invite(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    csrf: CsrfToken,
+    Path(id): Path<i64>,
+    Form(form): Form<RevokeForm>,
+) -> AppResult<Response> {
+    csrf.verify(&form.csrf)?;
+    if !invites::revoke(&state.db, id, user.id).await? {
+        return Err(AppError::NotFound);
+    }
+    tracing::info!(invite = id, by = user.id, "invite revoked");
+    Ok(axum::response::Redirect::to("/admin/deelnemers").into_response())
 }
 
 #[derive(Deserialize)]

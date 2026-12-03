@@ -8,8 +8,9 @@
 //! ```
 //!
 //! * `ronde` must be 1; later rounds are created empty.
-//! * `seed` is a number (seeded player), empty (unseeded, category D) or a
-//!   letter D, E or F to set the category of an unseeded player directly.
+//! * `seed` is a number (seeded player), empty (unseeded with a Tour Card,
+//!   category E) or the letter E or F to set the category of an unseeded
+//!   player directly (F = qualifiers and debutants).
 //! * `start_at` is GMT (= UTC in December), `YYYY-MM-DD HH:MM`, may be empty.
 //!
 //! Error messages are Dutch because they are shown to the admin.
@@ -57,13 +58,15 @@ pub struct DrawMatch {
     pub start_at: Option<i64>,
 }
 
-/// Default category from the seed: A = 1–8, B = 9–16, C = 17–32, D = rest.
+/// Default category from the seed: A = 1–8, B = 9–16, C = 17–24, D = 25–32,
+/// E = the rest (unseeded).
 pub fn category_for_seed(seed: i64) -> char {
     match seed {
         1..=8 => 'A',
         9..=16 => 'B',
-        17..=32 => 'C',
-        _ => 'D',
+        17..=24 => 'C',
+        25..=32 => 'D',
+        _ => 'E',
     }
 }
 
@@ -82,16 +85,18 @@ fn parse_player(
     }
     let seed = seed.trim();
     let (seed, category) = match seed {
-        "" => (None, 'D'),
-        "D" | "d" | "E" | "e" | "F" | "f" => (
-            None,
-            seed.chars().next().map_or('D', |c| c.to_ascii_uppercase()),
-        ),
+        "" | "E" | "e" => (None, 'E'),
+        "F" | "f" => (None, 'F'),
+        "D" | "d" => {
+            return Err(format!(
+                "Regel {line}: categorie D is voor reekshoofden 25–32; laat de seed leeg of gebruik E voor ongeplaatst, F voor kwalificanten."
+            ));
+        }
         number => match number.parse::<i64>() {
             Ok(n) if (1..=128).contains(&n) => (Some(n), category_for_seed(n)),
             _ => {
                 return Err(format!(
-                    "Regel {line}: ongeldige seed \"{number}\" (gebruik 1–128, leeg, of D/E/F)."
+                    "Regel {line}: ongeldige seed \"{number}\" (gebruik 1–128, leeg, E of F)."
                 ));
             }
         },
@@ -421,8 +426,10 @@ mod tests {
         assert_eq!(category_for_seed(9), 'B');
         assert_eq!(category_for_seed(16), 'B');
         assert_eq!(category_for_seed(17), 'C');
-        assert_eq!(category_for_seed(32), 'C');
-        assert_eq!(category_for_seed(33), 'D');
+        assert_eq!(category_for_seed(24), 'C');
+        assert_eq!(category_for_seed(25), 'D');
+        assert_eq!(category_for_seed(32), 'D');
+        assert_eq!(category_for_seed(33), 'E');
     }
 
     #[test]
@@ -434,8 +441,9 @@ mod tests {
         assert_eq!(first.player1.category, 'A');
         assert_eq!(first.player1.country.as_deref(), Some("NED"));
         assert_eq!(first.player2.category, 'E');
-        assert_eq!(draw[1].player2.category, 'D');
+        assert_eq!(draw[1].player2.category, 'E');
         assert_eq!(draw[2].player2.category, 'F');
+        assert_eq!(draw[24].player1.category, 'D');
         assert_eq!(first.start_at, Some(1_797_015_600));
         assert_eq!(draw[40].player1.seed, None);
     }

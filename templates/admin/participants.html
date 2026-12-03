@@ -1,27 +1,7 @@
-{% extends "base.html" %}
-{% block title %}Beheer{% endblock %}
-{% block content %}
-<section class="card">
-  <h1>Beheer</h1>
-  {% if let Some(t) = tournament %}
-  <p><strong>{{ t.name }}</strong> · deadline {{ t.deadline }}
-    {% if t.open %}<span class="badge open">open</span>{% else %}<span class="badge closed">op slot</span>{% endif %}</p>
-  <p class="muted">{{ t.players }} spelers in de loting · {{ t.teams }} teams ingediend</p>
-  {% else %}
-  <p class="notice">Er is nog geen toernooi. Begin bij <a href="/admin/toernooi">Toernooi</a>.</p>
-  {% endif %}
-  <nav class="admin-nav">
-    <a href="/admin/toernooi">Toernooi</a>
-    <a href="/admin/import">Loting importeren</a>
-    <a href="/admin/spelers">Spelers &amp; categorieën</a>
-    <a href="/admin/scoring">Puntentelling</a>
-    <a href="/admin/uitslagen"><strong>Uitslagen invoeren</strong></a>
-    <a href="/admin/sync">Automatische uitslagen</a>
-    <a href="/admin/inlogpogingen">Inlogpogingen</a>
-    <a href="/admin/bonus">Bonusvragen</a>
-    <a href="/admin/export">Export (CSV)</a>
-  </nav>
-</section>
+{% extends "admin/_layout.html" %}
+{% block title %}Deelnemers · Beheer{% endblock %}
+{% block admin %}
+<div class="page-head"><h1>Uitnodigingen &amp; deelnemers</h1></div>
 
 {% if let Some((name, link)) = new_reset_link %}
 <section class="card">
@@ -57,13 +37,13 @@
   </form>
 </section>
 
-<section class="card">
+<section class="card" id="uitnodigingen">
   <h2>Uitnodigingen</h2>
   {% if invites.is_empty() %}
   <p class="muted">Nog geen uitnodigingen.</p>
   {% else %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Omschrijving</th><th>Gebruikt</th><th>Verloopt</th><th>Beheerder</th></tr></thead>
+    <thead><tr><th>Omschrijving</th><th>Gebruikt</th><th>Verloopt</th><th>Beheerder</th><th></th></tr></thead>
     <tbody>
     {% for invite in invites %}
       <tr{% if invite.expired %} class="muted"{% endif %}>
@@ -71,6 +51,15 @@
         <td>{{ invite.uses }} / {{ invite.max_uses }}</td>
         <td>{{ invite.expires_at }}</td>
         <td>{% if invite.grants_admin %}ja{% else %}nee{% endif %}</td>
+        <td>
+          {% if invite.revoked %}<span class="badge closed">ingetrokken</span>
+          {% else if !invite.expired %}
+          <form method="post" action="/admin/invites/{{ invite.id }}/intrekken" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="secondary small" data-confirm="Deze uitnodigingslink intrekken? Wie hem nog niet gebruikt heeft, kan zich er niet meer mee aanmelden.">Intrekken</button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
     {% endfor %}
     </tbody>

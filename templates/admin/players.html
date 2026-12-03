@@ -1,12 +1,11 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Spelers{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Spelers &amp; categorieën</h1>
   <p class="counts">{% for c in counts %}<span class="badge">{{ c.category }}: {{ c.count }}</span> {% endfor %}</p>
   {% if open %}
-  <p class="muted">Pas de categorie aan waar de seed niet het hele verhaal vertelt (bijv. Tour-kwalificanten naar E, regionale kwalificanten en debutanten naar F). Na de deadline liggen de categorieën vast.</p>
+  <p class="muted">Pas de categorie aan waar de seed niet het hele verhaal vertelt (bijv. een kwalificant of debutant naar F). Na de deadline liggen de categorieën vast.</p>
   {% else %}
   <p class="notice">De deadline is voorbij; categorieën liggen vast. Namen en landen kun je nog corrigeren.</p>
   {% endif %}

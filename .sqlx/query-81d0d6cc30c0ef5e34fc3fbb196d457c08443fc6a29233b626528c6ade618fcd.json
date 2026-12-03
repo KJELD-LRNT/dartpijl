@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.id AS \"id!\", u.name,\n                      COALESCE(tm.submitted_at IS NOT NULL AND tm.captain_id IS NOT NULL, 0) AS \"team_done!: bool\",\n                      (SELECT COUNT(*) FROM bonus_answers a\n                       JOIN bonus_questions q ON q.id = a.question_id\n                       WHERE a.user_id = u.id AND q.tournament_id = ? AND q.round IS NULL) AS \"answered!: i64\"\n               FROM users u\n               LEFT JOIN teams tm ON tm.user_id = u.id AND tm.tournament_id = ?\n               ORDER BY u.name COLLATE NOCASE",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "team_done!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "answered!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "81d0d6cc30c0ef5e34fc3fbb196d457c08443fc6a29233b626528c6ade618fcd"
+}

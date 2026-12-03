@@ -38,7 +38,10 @@
 {% endif %}
 
 <section class="card">
-  <h1>Welkom, {{ name }}!</h1>
+  <div class="welcome-head">
+    <h1>Welkom, {{ name }}!</h1>
+    <a href="/uitleg" class="button secondary">Zo werkt het</a>
+  </div>
   {% if let Some(s) = status %}
   <p><strong>{{ s.tournament_name }}</strong></p>
   {% if s.open %}
@@ -67,4 +70,22 @@
   <p class="muted">Het klassement verschijnt hier zodra de eerste uitslag binnen is.</p>
   {% endif %}
 </section>
+
+{% if !participants.is_empty() %}
+<section class="card">
+  <h2>Deelnemers ({{ participants.len() }})</h2>
+  <p class="muted small">Wie doet er mee en wie is klaar. Wat iemand gekozen heeft, zie je pas na de deadline.</p>
+  <ul class="participants">
+    {% for p in participants %}
+    <li{% if p.me %} class="me"{% endif %}>
+      <span class="participant-name">{{ p.name }}{% if p.me %} <span class="muted small">(jij)</span>{% endif %}</span>
+      <span class="participant-status">
+        <span class="pill{% if p.team_done %} done{% endif %}">{% if p.team_done %}✓ team{% else %}nog geen team{% endif %}</span>
+        {% if let Some(s) = status %}{% if s.questions > 0 %}<span class="pill{% if p.answered >= s.questions %} done{% endif %}">bonus {{ p.answered }}/{{ s.questions }}</span>{% endif %}{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

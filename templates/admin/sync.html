@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Automatische uitslagen{% endblock %}
-{% block content %}
+{% block admin %}
 <section class="card">
-  <p><a href="/admin">← Beheer</a></p>
   <h1>Automatische uitslagen</h1>
   {% if enabled %}
   <p><span class="badge open">aan</span> Elke {{ interval }} minuten haalt Dartpijl speeltijden, uitslagen, 180's, hoogste uitgooi en gemiddelde op bij DataSportsAPI. Een uitslag die je zelf invoert, wordt nooit overschreven. Een negendarter vink je zelf aan.</p>
