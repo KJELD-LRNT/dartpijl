@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Voorspellen{% endblock %}
 {% block content %}
-<section class="card">
+<section class="card" id="melding">
   <h1>Voorspellen</h1>
   {% if unavailable %}
   <p>Er zijn nog geen partijen om te voorspellen. Zodra de loting bekend is, verschijnen ze hier.</p>
@@ -15,15 +15,18 @@
   {% endif %}
 </section>
 
-{% for session in open_sessions %}
-<form method="post" action="/voorspellen" class="session">
+{% if !open_sessions.is_empty() %}
+<form method="post" action="/voorspellen#melding" id="predict-form" data-jokers-per-round="{{ jokers_per_round }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+{% for session in open_sessions %}
+<section class="session">
   <h2>{{ session.label }}</h2>
   {% for m in session.matches %}
-  <fieldset class="card match{% if m.joker %} has-joker{% endif %}" id="partij-{{ m.id }}" {% if !m.open %}disabled{% endif %}>
+  <fieldset class="card match{% if m.joker %} has-joker{% endif %}{% if m.error.is_some() %} has-error{% endif %}" id="partij-{{ m.id }}" data-round="{{ m.round_no }}" {% if !m.open %}disabled{% endif %}>
     <legend>{{ m.player1 }} <span class="muted">–</span> {{ m.player2 }}</legend>
     <p class="muted small">{{ m.round }} · best of {{ m.best_of }} sets{% if !m.start.is_empty() %} · {{ m.start }}{% endif %}{% if !m.open %} · op slot{% endif %}</p>
     {% if m.open %}<input type="hidden" name="m{{ m.id }}" value="1">{% endif %}
+    {% if let Some(e) = m.error %}<p class="field-error" role="alert">{{ e }}</p>{% endif %}
     {% if let Some(r) = m.result %}
     <p>Uitslag: <strong>{{ m.player1 }} {{ r }} {{ m.player2 }}</strong>{% if let Some(p) = m.points %} · jouw punten: <strong>{{ p }}</strong>{% endif %}</p>
     {% endif %}
@@ -42,9 +45,11 @@
     </div>
   </fieldset>
   {% endfor %}
-  <div class="sticky-save"><span class="muted">{{ session.label }}</span><button type="submit">Opslaan</button></div>
-</form>
+</section>
 {% endfor %}
+  <div class="sticky-save"><span class="muted save-state" data-dirty-text="Niet opgeslagen wijzigingen">Alle open partijen</span><button type="submit">Alles opslaan</button></div>
+</form>
+{% endif %}
 
 {% if !past_sessions.is_empty() %}
 <section class="card">

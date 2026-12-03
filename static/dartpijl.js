@@ -49,4 +49,37 @@
     form.addEventListener('change', update);
     update();
   }
+  // Predictions: one form for every open session. Mark unsaved changes and
+  // warn before leaving; with one joker per round, a new joker replaces the
+  // other open one in that round. The server checks the limit anyway.
+  var predict = document.getElementById('predict-form');
+  if (predict) {
+    var dirty = false;
+    var bar = predict.querySelector('.sticky-save');
+    var state = predict.querySelector('.save-state');
+    var perRound = parseInt(predict.dataset.jokersPerRound, 10);
+    predict.addEventListener('change', function (e) {
+      var box = e.target;
+      if (box.name && box.name.charAt(0) === 'j' && box.checked && perRound === 1) {
+        var round = box.closest('fieldset').dataset.round;
+        predict.querySelectorAll('fieldset.match[data-round="' + round + '"]').forEach(function (fs) {
+          var other = fs.querySelector('input[name^=j]');
+          if (other && other !== box && other.checked && !fs.disabled) {
+            other.checked = false;
+            fs.classList.remove('has-joker');
+          }
+        });
+      }
+      if (box.name && box.name.charAt(0) === 'j') box.closest('fieldset').classList.toggle('has-joker', box.checked);
+      if (!dirty) {
+        dirty = true;
+        if (bar) bar.classList.add('dirty');
+        if (state) state.textContent = state.dataset.dirtyText;
+      }
+    });
+    predict.addEventListener('submit', function () { dirty = false; });
+    window.addEventListener('beforeunload', function (e) {
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+  }
 })();

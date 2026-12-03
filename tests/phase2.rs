@@ -306,3 +306,71 @@ async fn admin_sets_start_times_for_later_rounds() {
     // 13:30 CET = 12:30 UTC
     assert_eq!(start, Some(1_923_654_600));
 }
+
+#[tokio::test]
+async fn one_form_saves_every_session_and_keeps_good_matches() {
+    let s = setup().await;
+    let db = s.t.state.db.clone();
+    let anna = participant(&s, "anna@example.nl").await;
+
+    // Every open session sits in the same form, so one button saves them all.
+    let page = send(&s.t.app, get("/voorspellen", &anna.cookies)).await;
+    assert_eq!(
+        page.body.matches("action=\"/voorspellen").count(),
+        1,
+        "{}",
+        page.body
+    );
+
+    // A mistake on one match is shown on that match; the other one is saved.
+    let m1 = match_id(&db, 1, 1).await;
+    let m2 = match_id(&db, 1, 2).await;
+    let p1 = players_of(&db, m1).await.0.expect("p1");
+    let form = format!(
+        "csrf={}&m{m1}=1&w{m1}={p1}&s{m1}=3-1&m{m2}=1&s{m2}=3-0",
+        anna.csrf
+    );
+    let reply = send(&s.t.app, post("/voorspellen", &anna.cookies, &form)).await;
+    assert!(
+        reply.body.contains("kies ook een winnaar"),
+        "{}",
+        reply.body
+    );
+    assert!(reply.body.contains("1 partij is niet opgeslagen"));
+    assert!(reply.body.contains("has-error"));
+    let saved: Vec<i64> = sqlx::query_scalar("SELECT match_id FROM predictions")
+        .fetch_all(&db)
+        .await
+        .expect("predictions");
+    assert_eq!(saved, vec![m1]);
+}
+
+#[tokio::test]
+async fn assets_are_versioned_and_cached() {
+    use tower::ServiceExt;
+    let s = setup().await;
+    let page = send(&s.t.app, get("/uitleg", "")).await;
+    let version = dartpijl::routes::asset_version();
+    assert!(
+        page.body
+            .contains(&format!("/static/dartpijl.css?v={version}")),
+        "{}",
+        page.body
+    );
+    let css =
+        s.t.app
+            .clone()
+            .oneshot(
+                axum::http::Request::get(format!("/static/dartpijl.css?v={version}"))
+                    .body(axum::body::Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+    assert!(
+        css.headers()["cache-control"]
+            .to_str()
+            .expect("header")
+            .contains("immutable")
+    );
+}
