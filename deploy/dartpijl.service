@@ -1,7 +1,7 @@
 [Unit]
 Description=Dartpijl (WK Darts Poule)
 Documentation=file:///usr/local/share/doc/dartpijl/INSTALL.md
-After=network-online.target tailscaled.service
+After=network-online.target
 Wants=network-online.target
 
 [Service]

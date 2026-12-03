@@ -23,7 +23,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::error::AppError;
-use crate::net::{ClientIpKeyExtractor, require_admin_network};
+use crate::net::ClientIpKeyExtractor;
 use crate::state::AppState;
 
 const CSS: &str = include_str!("../../static/dartpijl.css");
@@ -163,11 +163,7 @@ pub fn router(state: AppState) -> Router {
         .route("/sync", get(admin::sync::show).post(admin::sync::run))
         .route("/inlogpogingen", get(admin::logins::show))
         .route("/uitslagen", get(admin::results::list))
-        .route("/uitslagen/{id}", post(admin::results::save))
-        .route_layer(middleware::from_fn_with_state(
-            state.clone(),
-            require_admin_network,
-        ));
+        .route("/uitslagen/{id}", post(admin::results::save));
 
     let app = Router::new()
         .route("/", get(home::index))

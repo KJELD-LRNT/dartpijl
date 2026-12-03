@@ -22,26 +22,21 @@ pub struct Config {
     #[serde(default = "default_public_url")]
     pub public_url: String,
 
-    /// Optional second listener for the admin area, e.g. `127.0.0.1:8081`
-    /// behind `tailscale serve`. Every request on it counts as coming from
-    /// the admin network (`is_admin` is still required). Keep it on loopback.
-    #[serde(default)]
-    pub admin_bind: Option<SocketAddr>,
-
     /// Reverse proxies whose `X-Forwarded-For` header is trusted.
     #[serde(default)]
     pub trusted_proxies: Vec<IpNet>,
 
-    /// Client networks allowed to reach `/admin` (in addition to `is_admin`).
-    #[serde(default = "default_admin_subnets")]
-    pub admin_subnets: Vec<IpNet>,
-
-    /// Also serve `/admin` on the public address (behind the reverse proxy),
-    /// to any logged-in admin. Off by default: then only `admin_bind` and
-    /// `admin_subnets` reach it. Admin accounts then rely on their password
-    /// and the login protection alone, so give them strong passwords.
+    /// No longer used (v0.1.5 and earlier had a separate admin listener for
+    /// `tailscale serve`). Still accepted so older config files load; the
+    /// server logs a warning when one is set.
     #[serde(default)]
-    pub admin_public: bool,
+    pub admin_bind: Option<toml::Value>,
+    /// No longer used; see `admin_bind`.
+    #[serde(default)]
+    pub admin_subnets: Option<toml::Value>,
+    /// No longer used; see `admin_bind`.
+    #[serde(default)]
+    pub admin_public: Option<toml::Value>,
 
     /// Set the `Secure` flag on cookies. Only disable for local development.
     #[serde(default = "default_true")]
@@ -91,14 +86,6 @@ fn default_public_url() -> String {
     "http://127.0.0.1:8080".to_owned()
 }
 
-fn default_admin_subnets() -> Vec<IpNet> {
-    // Tailscale CGNAT range (IPv4) and Tailscale ULA range (IPv6).
-    ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
-        .iter()
-        .filter_map(|s| s.parse().ok())
-        .collect()
-}
-
 fn default_true() -> bool {
     true
 }
@@ -131,8 +118,8 @@ impl Default for Config {
             admin_bind: None,
             public_url: default_public_url(),
             trusted_proxies: Vec::new(),
-            admin_subnets: default_admin_subnets(),
-            admin_public: false,
+            admin_subnets: None,
+            admin_public: None,
             cookie_secure: true,
             session_days: default_session_days(),
             backup_dir: None,
@@ -149,17 +136,19 @@ impl Config {
     pub fn from_toml(text: &str) -> anyhow::Result<Self> {
         let mut config: Config = toml::from_str(text).context("invalid configuration")?;
         config.public_url = config.public_url.trim_end_matches('/').to_owned();
-        if let Some(admin) = config.admin_bind {
-            if !admin.ip().is_loopback() {
-                anyhow::bail!(
-                    "admin_bind must be a loopback address (127.0.0.1 or ::1), got {admin}"
-                );
-            }
-            if admin == config.bind {
-                anyhow::bail!("admin_bind must differ from bind");
-            }
-        }
         Ok(config)
+    }
+
+    /// Settings in the file that no longer do anything (to warn about).
+    pub fn obsolete_settings(&self) -> Vec<&'static str> {
+        [
+            ("admin_bind", self.admin_bind.is_some()),
+            ("admin_subnets", self.admin_subnets.is_some()),
+            ("admin_public", self.admin_public.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(name, set)| set.then_some(name))
+        .collect()
     }
 
     /// The sync key: environment first, then the config file. Empty = off.
@@ -196,7 +185,6 @@ mod tests {
         let config = Config::from_toml("").expect("valid");
         assert_eq!(config.bind.port(), 8080);
         assert!(config.cookie_secure);
-        assert_eq!(config.admin_subnets.len(), 2);
     }
 
     #[test]
@@ -207,10 +195,21 @@ mod tests {
     }
 
     #[test]
-    fn admin_bind_must_be_loopback() {
-        assert!(Config::from_toml("admin_bind = \"127.0.0.1:8081\"").is_ok());
-        assert!(Config::from_toml("admin_bind = \"0.0.0.0:8081\"").is_err());
-        assert!(Config::from_toml("admin_bind = \"127.0.0.1:8080\"").is_err());
+    fn old_admin_settings_still_load() {
+        let config = Config::from_toml(
+            "admin_bind = \"127.0.0.1:8081\"\nadmin_subnets = [\"100.64.0.0/10\"]\nadmin_public = true",
+        )
+        .expect("older config files keep working");
+        assert_eq!(
+            config.obsolete_settings(),
+            ["admin_bind", "admin_subnets", "admin_public"]
+        );
+        assert!(
+            Config::from_toml("")
+                .expect("valid")
+                .obsolete_settings()
+                .is_empty()
+        );
     }
 
     #[test]

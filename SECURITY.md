@@ -29,13 +29,13 @@ Only the **latest release** gets security fixes. Updating is running
 ## Scope and design
 
 The public part runs **behind a reverse proxy without SSO** (participants have
-no proxy account); the admin area is only served on a loopback listener behind
-`tailscale serve` and from `admin_subnets`. The following are by design, not
+no proxy account); the admin area is served on the same address and only to
+logged-in accounts with admin rights. The following are by design, not
 vulnerabilities:
 
 - `GET /healthz` answers without a login
 - `/login` and `/invite/<token>` are public; registration needs a valid invite
-- the admin area answers 404 from outside the admin network
+- `/admin` is reachable from the internet; it needs an admin login (403 otherwise)
 
 Defences you can rely on:
 

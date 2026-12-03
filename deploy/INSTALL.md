@@ -1,28 +1,24 @@
 # Installing Dartpijl in a Debian 12 LXC
 
 Target: Proxmox VE, unprivileged Debian 12 LXC (1 vCPU, 512 MB RAM, 4 GB disk).
-Participants come in through the reverse proxy (Pangolin or Caddy) over HTTPS;
-the admin area is only reachable over Tailscale.
+Everyone comes in through the reverse proxy (Pangolin or Caddy) over HTTPS;
+`/admin` is on the same address and only lets in accounts with admin rights.
 
 ```
- participants ──internet──► Pangolin (VPS: domain, TLS) ──tunnel──► Newt (in the LXC)
-                                                                     │
-                                                                     ▼
-                                                    127.0.0.1:8080  dartpijl serve  (public; /admin → 404)
-                                                                     │
- admin (phone/laptop) ──tailnet──► tailscale serve :443 (HTTPS) ──► 127.0.0.1:8081  (admin listener)
-                                                                     │
-                                                     /var/lib/dartpijl/dartpijl.db
+ participants and admins ──internet──► Pangolin (VPS: domain, TLS) ──tunnel──► Newt (in the LXC)
+                                                                                 │
+                                                                                 ▼
+                                                                127.0.0.1:8080  dartpijl serve
+                                                                                 │
+                                                                 /var/lib/dartpijl/dartpijl.db
      every hour   dartpijl ──VACUUM INTO──► /var/lib/dartpijl/backup/dartpijl-YYYYMMDD-HHMMSS.db (newest 48)
      every night  dartpijl-restore-test.timer ──► newest snapshot restored into a scratch copy
      every day    Proxmox Backup Server snapshot of the whole LXC
 ```
 
-Why two listeners: the session cookie is `Secure`, so logging in needs HTTPS.
-`tailscale serve` gives HTTPS on the tailnet but connects from `127.0.0.1`, so
-Dartpijl cannot tell admins from proxied participants by address alone. Everything
-on the admin port (loopback only) counts as the admin network; on the public
-port `/admin` is a 404 for every outside address. `is_admin` is required on both.
+The session cookie is `Secure`, so logging in needs HTTPS: always use the
+proxy URL. `/admin` requires a logged-in account with `is_admin`; anyone else
+gets a 403 (or the login page).
 
 ## Quick install with `install.sh`
 
@@ -44,19 +40,17 @@ important:
      Dartpijl listens on `127.0.0.1:8080` and trusts only `127.0.0.1`.
    - **B** the proxy runs elsewhere: Dartpijl listens on this machine's LAN address
      and trusts only that proxy's address.
-   - The admin port (default `127.0.0.1:8081`) and the public URL used in
-     invite links (e.g. `https://poule.example.nl`).
+   - The port (default `8080`) and the public URL used in invite links
+     (e.g. `https://poule.example.nl`).
 4. **Automatic results:** paste your DataSportsAPI secret key (`sk_live_…`,
    hidden while typing). The script checks it with one call and asks again
    when it is refused; leave it empty to enter results by hand (§5b).
 5. **Install:** the `dartpijl` user, folders, binary, systemd units and the config.
    An existing config is never overwritten.
 6. **First admin:** your name, e-mail and password (twice, hidden). The
-   account is created at once; you log in on the Tailscale address.
+   account is created at once; you log in on the public URL.
 7. **Start:** the service, the nightly restore test, a health check and a
    first backup.
-8. **Tailscale:** installs it after you confirm (you need your own account),
-   logs in and runs `tailscale serve --bg 8081`.
 
 **Updating:** run the same command again. The script recognises the installed
 version and offers the newer releases with their notes. It then:
@@ -72,7 +66,7 @@ version and offers the newer releases with their notes. It then:
 | `--version v0.1.2` | install or update to this release (an older one too) |
 | `--list` | show the releases |
 | `--update` | update to the newest release without the menu |
-| `--yes` | no questions, defaults only (proxy on this machine, ports 8080/8081). With `sudo -E`: `DARTPIJL_PUBLIC_URL`, the first admin from `DARTPIJL_ADMIN_EMAIL` + `DARTPIJL_PASSWORD` (+ `DARTPIJL_ADMIN_NAME`, otherwise an admin invite link is printed) and `DARTPIJL_DATASPORTSAPI_KEY`. Tailscale is never installed this way |
+| `--yes` | no questions, defaults only (proxy on this machine, port 8080). With `sudo -E`: `DARTPIJL_PUBLIC_URL`, the first admin from `DARTPIJL_ADMIN_EMAIL` + `DARTPIJL_PASSWORD` (+ `DARTPIJL_ADMIN_NAME`, otherwise an admin invite link is printed) and `DARTPIJL_DATASPORTSAPI_KEY` |
 | `--uninstall` | remove the program and services; data, backups and config stay |
 | `--uninstall --purge` | also remove all data, backups, config and the user. Asks twice, can't be undone |
 | `--archive file.tar.gz` | use a downloaded package instead of GitHub |
@@ -93,14 +87,7 @@ pct create 130 local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp --onboot 1 --timezone Europe/Amsterdam
 ```
 
-Use the bridge/VLAN of your other services (`bridge=vmbr0,tag=…`). Tailscale
-needs `/dev/net/tun` inside the unprivileged container; add to
-`/etc/pve/lxc/130.conf`:
-
-```
-lxc.cgroup2.devices.allow: c 10:200 rwm
-lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
-```
+Use the bridge/VLAN of your other services (`bridge=vmbr0,tag=…`).
 
 ```sh
 pct start 130
@@ -112,36 +99,24 @@ curl -fsSL https://raw.githubusercontent.com/KJELD-LRNT/dartpijl/main/install.sh
 Add the container to a **Proxmox Backup Server** job (mode *snapshot*, daily,
 keep e.g. 14 dailies) under *Datacenter → Backup*.
 
-## 2. Tailscale (admin access)
+## 2. Admin access
 
-The installer does this for you; by hand:
+`/admin` is served on the public URL, to logged-in admins only. There is no
+separate admin port or network any more. Give admin accounts a strong, unique
+password: the login protection (§3c) applies to them as to everyone.
+
+**Coming from v0.1.4 or older** (admin over Tailscale): the old
+`admin_bind`, `admin_subnets` and `admin_public` lines in
+`/etc/dartpijl/dartpijl.toml` are ignored, with a warning in the journal;
+remove them when convenient. Then take down the old route and, if nothing
+else uses it, Tailscale itself:
 
 ```sh
-curl -fsSL https://tailscale.com/install.sh | sh
-tailscale up --hostname dartpijl
-tailscale serve --bg 8081        # https://dartpijl.<tailnet>.ts.net → 127.0.0.1:8081
-tailscale serve status
+tailscale serve reset
+apt-get remove tailscale      # optional
 ```
 
-In the Tailscale admin console enable **MagicDNS** and **HTTPS certificates**.
-Optionally restrict the node with an ACL so only your own devices (and those of
-co-admins) can reach `dartpijl:443`.
-
-Admins open `https://dartpijl.<tailnet>.ts.net/admin`. This is a different host
-than the public URL, so you log in once more there (separate cookie).
-
-**Admin via the public address as well (optional).** Want to reach `/admin`
-through the normal domain too, e.g. from a phone without Tailscale? Add to
-`/etc/dartpijl/dartpijl.toml`:
-
-```toml
-admin_public = true
-```
-
-and `systemctl restart dartpijl`. Every logged-in admin then gets `/admin` on
-the public URL; participants still get a 403 there. The admin account is then
-protected only by its password and the login protection (§3c), so give it a
-strong, unique password. Remove the line to go back to Tailscale only.
+Also remove a `/admin` block rule from the proxy (§3), if you added one.
 
 ## 3. Public access
 
@@ -155,9 +130,7 @@ strong, unique password. Remove the line to go back to Tailscale only.
 3. **Authentication:** turn Pangolin SSO **off** for this resource.
    Participants have no Pangolin account; Dartpijl has its own invite-only login
    with rate limiting and lockouts (see 3c).
-4. **Rules:** add a rule *Path* `/admin*` → **Block**. Dartpijl already answers 404
-   there for outside addresses; this keeps it out of the proxy entirely.
-5. Config stays as the installer wrote it: `bind = "127.0.0.1:8080"`,
+4. Config stays as the installer wrote it: `bind = "127.0.0.1:8080"`,
    `trusted_proxies = ["127.0.0.1/32"]`, `cookie_secure = true`.
 
 ### 3b. Caddy on another machine
@@ -167,8 +140,6 @@ Caddy host). Caddyfile:
 
 ```
 poule.example.nl {
-	@admin path /admin /admin/*
-	respond @admin 404
 	reverse_proxy 10.0.20.30:8080
 }
 ```
@@ -209,19 +180,18 @@ Every page also sends a strict Content Security Policy (no inline scripts),
 
 ## 4. Check it
 
-From a device **outside** the tailnet (phone on 4G):
+From your phone on 4G (outside your home network):
 
 | Check | Expected |
 | --- | --- |
 | `https://poule.example.nl/healthz` | `ok` |
 | `https://poule.example.nl/login` | Dutch login page, padlock in the browser |
-| `https://poule.example.nl/admin` | 404 |
+| `https://poule.example.nl/admin` | redirect to login, after login (as admin) the *Beheer* page |
 
-From your laptop on the tailnet:
+In the LXC:
 
 | Check | Expected |
 | --- | --- |
-| `https://dartpijl.<tailnet>.ts.net/admin` | redirect to login, after login the *Beheer* page |
 | `systemctl list-timers dartpijl*` | `dartpijl-restore-test.timer` scheduled |
 | `ls /var/lib/dartpijl/backup` | at least one `dartpijl-*.db` |
 
@@ -231,7 +201,7 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
 
 ## 5. First admin, tournament and invites
 
-1. Log in with the account the installer created, on the `ts.net` address.
+1. Log in with the account the installer created, on the public URL.
    Another admin: `printf '%s\n' 'wachtwoord…' | runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml create-user --name … --email … --admin`,
    or an admin invite link (`… invite --admin`, or *Uitnodiging maken* with *Maakt beheerder*).
 2. *Beheer → Toernooi*: check name, first match and deadline (Dutch time).
@@ -341,20 +311,20 @@ with Docker: `deploy/deploy.sh root@dartpijl` (backup, restore test, swap, resta
 
 | When | What |
 | --- | --- |
-| before Sun 6 Dec | LXC, Tailscale, proxy and checks (§1–4); tournament and draw (§5) |
+| before Sun 6 Dec | LXC, proxy and checks (§1–4); tournament and draw (§5) |
 | Sun 6 Dec | invites out |
 | before Thu 10 Dec | PBS restore test (§6); dress rehearsal on a scratch database: `dartpijl --db /tmp/sim.db simulate` |
 | Thu 10 Dec | code freeze: last release before the tournament |
 | Fri 11 Dec | teams and pre-tournament bonus questions lock at the deadline |
-| during | results via `https://dartpijl.<tailnet>.ts.net/admin/uitslagen` after every session |
+| during | results via `https://poule.example.nl/admin/uitslagen` (or automatic, §5b) after every session |
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Service won't start | `journalctl -u dartpijl -n 50`. Config readable by group `dartpijl` (`ls -l /etc/dartpijl/dartpijl.toml`: `root dartpijl 640`), `admin_bind` on loopback and different from `bind`. |
+| Service won't start | `journalctl -u dartpijl -n 50`. Config readable by group `dartpijl` (`ls -l /etc/dartpijl/dartpijl.toml`: `root dartpijl 640`). |
 | "Formulier verlopen" on every form | Clear the cookies for the site and make sure you use `https://`. |
-| Login works but you're logged out at once | You're on plain `http://`; the cookie is `Secure`. Use the proxy URL or the `ts.net` URL. |
-| `/admin` is 404 on the `ts.net` address | `tailscale serve status` must point at the **admin** port (8081), not 8080. |
+| Login works but you're logged out at once | You're on plain `http://`; the cookie is `Secure`. Use the proxy URL. |
+| `/admin` gives "Geen toegang" | The account has no admin rights. Another admin can make a *Maakt beheerder* invite, or use `create-user --admin` in the LXC. |
 | "Te veel pogingen" for everyone | The proxy doesn't send `X-Forwarded-For`, or `trusted_proxies` doesn't match the proxy's address. |
 | Restore test fails | `journalctl -u dartpijl-restore-test -n 50`; check disk space with `df -h /var/lib/dartpijl`. |

@@ -8,7 +8,7 @@ Een eigen WK-dartspoule (naam **Dartpijl**, eerder werktitel Oche) voor vrienden
 
 - **Taal en stack:** Rust, één binary, volledig Nederlandstalig. Dezelfde opbouw als de boekhoudapp.
 - **Hosting:** unprivileged Debian LXC op Proxmox, back-up via PBS.
-- **Toegang:** via Tailscale (intern) of de bestaande reverse proxy (Pangolin/Caddy) voor deelnemers buiten de tailnet.
+- **Toegang:** via de bestaande reverse proxy (Pangolin/Caddy), voor deelnemers en beheer.
 - **Data:** SQLite, alles exporteerbaar naar CSV, net als bij de boekhoudapp.
 - **Beheer:** jij als admin zet de loting erin en voert uitslagen in. Geen afhankelijkheid van een betaalde API.
 - **Herbruikbaar:** toernooi is een record, dus volgend jaar (of de Premier League) opnieuw te gebruiken.
@@ -94,9 +94,9 @@ Categoriefactor op de basispunten: A ×1, B ×1,25, C ×1,5, D ×1,75, E ×2, F 
 
 De hele app draait als één proces met één SQLite-bestand. Er is geen aparte database, cache of queue, want 127 partijen en een paar dozijn deelnemers vragen daar niet om.
 
-&#91;embedded content: architectuur · publiek via proxy, admin via Tailscale\]
+&#91;embedded content: architectuur · alles via de proxy\]
 
-Deelnemers komen via de reverse proxy binnen, jij beheert via Tailscale. Back-ups gaan per uur naar bestanden in de LXC en per dag via PBS.
+Deelnemers en beheerders komen via de reverse proxy binnen. Back-ups gaan per uur naar bestanden in de LXC en per dag via PBS.
 
 - **Web:** Axum + Askama-templates + htmx, Pico.css of een eigen minimaal stylesheet, geen JS-build.
 - **Data:** sqlx met compile-time-gecontroleerde queries en migraties in de repo.
@@ -166,7 +166,7 @@ Teams en voorspellingen van anderen zie je pas na de deadline, zodat niemand kan
 
 ## Deployment, back-up en security
 
-De app draait als één musl-binary onder systemd in een kleine unprivileged LXC. Deelnemers komen binnen via de reverse proxy, beheer gaat via Tailscale.
+De app draait als één musl-binary onder systemd in een kleine unprivileged LXC. Deelnemers en beheer komen binnen via de reverse proxy.
 
 **LXC**
 
@@ -178,7 +178,7 @@ De app draait als één musl-binary onder systemd in een kleine unprivileged LXC
 **Ontsluiting**
 
 - Publiek: Pangolin/Caddy → LXC, TLS op de proxy, `X-Forwarded-For` vertrouwen alleen van het proxy-IP.
-- Admin: `/admin` alleen bereikbaar via het Tailscale-IP. Dit regel je met een padfilter in de proxy of een middleware die het bron-IP checkt, plus `is_admin`.
+- Admin: `/admin` op hetzelfde adres, alleen voor accounts met `is_admin`. (Eerst alleen via Tailscale; dat is in v0.1.5 vervallen omdat het meer gedoe dan veiligheid opleverde.)
 
 **Security**
 

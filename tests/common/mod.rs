@@ -19,18 +19,12 @@ pub struct TestApp {
 }
 
 pub async fn test_app(peer: &str) -> TestApp {
-    test_app_with(peer, |_| {}).await
-}
-
-/// Like `test_app`, with a change to the configuration.
-pub async fn test_app_with(peer: &str, change: impl FnOnce(&mut Config)) -> TestApp {
     let pool = db::connect_in_memory().await.expect("database");
-    let mut config = Config {
+    let config = Config {
         cookie_secure: false,
         public_url: "http://dartpijl.test".to_owned(),
         ..Config::default()
     };
-    change(&mut config);
     let state = AppState::new(pool, config);
     let peer: SocketAddr = peer.parse().expect("peer address");
     let app = dartpijl::router(state.clone()).layer(MockConnectInfo(peer));
@@ -175,10 +169,10 @@ pub struct Setup {
     pub csrf: String,
 }
 
-/// Admin on the tailnet creates a tournament with a future deadline and
+/// An admin creates a tournament with a future deadline and
 /// imports the draw.
 pub async fn setup() -> Setup {
-    let t = test_app("100.100.1.1:5000").await;
+    let t = test_app("203.0.113.1:5000").await;
     let token = invite(&t.state, true).await;
     let admin = register(&t, &token, "admin@example.nl").await;
     let csrf = csrf_value(admin.split("; ").next().expect("csrf")).to_owned();

@@ -70,20 +70,19 @@ jobs:
       - name: Config, database and first admin
         run: |
           grep -q '^bind = "127.0.0.1:8080"' /etc/dartpijl/dartpijl.toml
-          grep -q '^admin_bind = "127.0.0.1:8081"' /etc/dartpijl/dartpijl.toml
+          ! grep -q '^admin_bind' /etc/dartpijl/dartpijl.toml
           grep -q '^public_url = "https://poule.example.test"' /etc/dartpijl/dartpijl.toml
           grep -q '^trusted_proxies = \["127.0.0.1/32"\]' /etc/dartpijl/dartpijl.toml
           test "$(stat -c '%U:%G %a' /etc/dartpijl/dartpijl.toml)" = "root:dartpijl 640"
           grep -q '^datasportsapi_key = "sk_live_ci_placeholder_key"' /etc/dartpijl/dartpijl.toml
           test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT name || ',' || email || ',' || is_admin FROM users")" = "CI Beheerder,admin@example.test,1"
           test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT COUNT(*) FROM invites")" = 0
-      - name: It serves, and /admin only on the admin port
+      - name: It serves, and /admin asks for a login
         run: |
           runuser -u dartpijl -- /usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml serve &
           for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8080/healthz && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/healthz
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/admin)" = 404
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/admin)" = 303
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/admin)" = 303
       - name: Backup and restore test as the service user
         run: |
           snap="$(runuser -u dartpijl -- /usr/local/bin/dartpijl --config /etc/dartpijl/dartpijl.toml backup)"
@@ -123,9 +122,9 @@ jobs:
       - name: Every question answered from a file
         run: |
           # timezone, access, ports, public URL, empty API key, admin name and
-          # e-mail, a too short password, two that differ, a good one, no Tailscale.
-          printf '%s\n' j A 8080 8081 https://poule.example.test "" "Kjeld" kjeld@example.test \
-            kort kort geheim-wachtwoord-1 anders-wachtwoord-2 geheim-wachtwoord-1 geheim-wachtwoord-1 n > /tmp/answers
+          # e-mail, a too short password, two that differ, a good one.
+          printf '%s\n' j A 8080 https://poule.example.test "" "Kjeld" kjeld@example.test \
+            kort kort geheim-wachtwoord-1 anders-wachtwoord-2 geheim-wachtwoord-1 geheim-wachtwoord-1 > /tmp/answers
           DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
           grep -q "minimaal 10 tekens" /tmp/out
           grep -q "komen niet overeen" /tmp/out
