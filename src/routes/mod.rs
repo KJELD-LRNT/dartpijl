@@ -105,6 +105,11 @@ pub fn router(state: AppState) -> Router {
             "/import",
             get(admin::setup::import_form).post(admin::setup::import),
         )
+        .route("/import/bestand", post(admin::setup::import_file))
+        .route(
+            "/import/ingebouwd/{slug}",
+            post(admin::setup::import_builtin),
+        )
         .route("/spelers", get(admin::players::list))
         .route("/spelers/{id}", post(admin::players::update))
         .route(

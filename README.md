@@ -169,8 +169,9 @@ cargo run -- invite --admin   # prints a registration link for the first admin
 cargo run -- serve            # http://127.0.0.1:8080
 ```
 
-Open the printed link, create the account, then go to `/admin` to import the
-draw and create invite links for participants.
+Open the printed link, create the account, then go to `/admin`: create the
+tournament, load the built-in 2026/27 draw with one click (or upload your own
+CSV), and create invite links for participants.
 
 Want to see a finished tournament? The dress rehearsal fills an **empty**
 database with a draw, teams, predictions and all 127 results, checks every

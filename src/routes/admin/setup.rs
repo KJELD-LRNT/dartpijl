@@ -2,14 +2,14 @@
 
 use askama::Template;
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{Multipart, Path, State};
 use axum::response::Response;
 use serde::Deserialize;
 
 use crate::auth::{AdminUser, User};
 use crate::csrf::CsrfToken;
 use crate::draw::{self, ImportError};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::routes::render;
 use crate::state::AppState;
 use crate::time_util::{now, parse_dutch_local, to_datetime_local_input};
@@ -181,13 +181,20 @@ async fn audit(
 // Draw import
 // ---------------------------------------------------------------------------
 
+struct BuiltinOption {
+    slug: &'static str,
+    name: &'static str,
+}
+
 #[derive(Template)]
 #[template(path = "admin/import.html")]
 struct ImportPage<'a> {
     user: Option<&'a User>,
     csrf: &'a str,
     has_tournament: bool,
+    open: bool,
     match_count: i64,
+    builtin: Vec<BuiltinOption>,
     csv: &'a str,
     errors: Vec<String>,
     notice: Option<String>,
@@ -205,22 +212,99 @@ async fn match_count(state: &AppState, tournament_id: Option<i64>) -> Result<i64
     .await
 }
 
+fn builtin_options() -> Vec<BuiltinOption> {
+    draw::BUILTIN
+        .iter()
+        .map(|d| BuiltinOption {
+            slug: d.slug,
+            name: d.name,
+        })
+        .collect()
+}
+
 pub async fn import_form(
     State(state): State<AppState>,
     AdminUser(user): AdminUser,
     csrf: CsrfToken,
 ) -> AppResult<Response> {
+    page(&state, &user, &csrf, "", Vec::new(), None).await
+}
+
+async fn page(
+    state: &AppState,
+    user: &User,
+    csrf: &CsrfToken,
+    csv: &str,
+    errors: Vec<String>,
+    notice: Option<String>,
+) -> AppResult<Response> {
     let current = tournament::current(&state.db).await?;
-    let count = match_count(&state, current.as_ref().map(|t| t.id)).await?;
+    let count = match_count(state, current.as_ref().map(|t| t.id)).await?;
     render(&ImportPage {
-        user: Some(&user),
+        user: Some(user),
         csrf: csrf.value(),
         has_tournament: current.is_some(),
+        open: current.as_ref().is_some_and(Tournament::is_open),
         match_count: count,
-        csv: "",
-        errors: Vec::new(),
-        notice: None,
+        builtin: builtin_options(),
+        csv,
+        errors,
+        notice,
     })
+}
+
+/// Parse and import a draw; returns the Dutch errors, or the notice.
+async fn run_import(
+    state: &AppState,
+    user: &User,
+    csv: &str,
+    replace: bool,
+) -> AppResult<Result<String, Vec<String>>> {
+    let current = tournament::current(&state.db).await?;
+    let t = match &current {
+        None => return Ok(Err(vec!["Maak eerst een toernooi aan.".to_owned()])),
+        Some(t) if !t.is_open() => {
+            return Ok(Err(vec![
+                "De deadline is voorbij; de loting kan niet meer worden gewijzigd.".to_owned(),
+            ]));
+        }
+        Some(t) => t,
+    };
+    let parsed = match draw::parse_csv(csv) {
+        Err(problems) => return Ok(Err(problems)),
+        Ok(parsed) => parsed,
+    };
+    let error = match draw::import(&state.db, t.id, user.id, &parsed, replace).await {
+        Ok(()) => {
+            return Ok(Ok(format!(
+                "Loting geïmporteerd: {} partijen, {} spelers. Controleer de categorieën bij Spelers.",
+                parsed.len(),
+                parsed.len() * 2
+            )));
+        }
+        Err(ImportError::AlreadyImported) => {
+            "Er is al een loting. Vink \"Bestaande loting vervangen\" aan om hem te overschrijven."
+        }
+        Err(ImportError::TeamsPicked) => {
+            "Er zijn al teams gekozen; de loting kan niet meer vervangen worden."
+        }
+        Err(ImportError::InvalidDraw) => "De loting heeft een ongeldig aantal partijen.",
+        Err(ImportError::Database(err)) => return Err(err.into()),
+    };
+    Ok(Err(vec![error.to_owned()]))
+}
+
+async fn finish(
+    state: &AppState,
+    user: &User,
+    csrf: &CsrfToken,
+    csv: &str,
+    outcome: Result<String, Vec<String>>,
+) -> AppResult<Response> {
+    match outcome {
+        Ok(notice) => page(state, user, csrf, "", Vec::new(), Some(notice)).await,
+        Err(errors) => page(state, user, csrf, csv, errors, None).await,
+    }
 }
 
 #[derive(Deserialize)]
@@ -231,6 +315,7 @@ pub struct ImportForm {
     replace: Option<String>,
 }
 
+/// Pasted CSV.
 pub async fn import(
     State(state): State<AppState>,
     AdminUser(user): AdminUser,
@@ -238,56 +323,68 @@ pub async fn import(
     Form(form): Form<ImportForm>,
 ) -> AppResult<Response> {
     csrf.verify(&form.csrf)?;
-    let current = tournament::current(&state.db).await?;
-    let mut errors = Vec::new();
-    let mut notice = None;
-    match &current {
-        None => errors.push("Maak eerst een toernooi aan.".to_owned()),
-        Some(t) if !t.is_open() => {
-            errors.push(
-                "De deadline is voorbij; de loting kan niet meer worden gewijzigd.".to_owned(),
-            );
-        }
-        Some(t) => match draw::parse_csv(&form.csv) {
-            Err(problems) => errors = problems,
-            Ok(parsed) => {
-                match draw::import(&state.db, t.id, user.id, &parsed, form.replace.is_some()).await {
-                    Ok(()) => {
-                        notice = Some(format!(
-                            "Loting geïmporteerd: {} partijen, {} spelers. Controleer de categorieën bij Spelers.",
-                            parsed.len(),
-                            parsed.len() * 2
-                        ));
-                    }
-                    Err(ImportError::AlreadyImported) => errors.push(
-                        "Er is al een loting. Vink \"Bestaande loting vervangen\" aan om hem te overschrijven."
-                            .to_owned(),
-                    ),
-                    Err(ImportError::TeamsPicked) => errors.push(
-                        "Er zijn al teams gekozen; de loting kan niet meer vervangen worden.".to_owned(),
-                    ),
-                    Err(ImportError::InvalidDraw) => {
-                        errors.push("De loting heeft een ongeldig aantal partijen.".to_owned());
-                    }
-                    Err(ImportError::Database(err)) => return Err(err.into()),
-                }
-            }
-        },
-    }
+    let outcome = run_import(&state, &user, &form.csv, form.replace.is_some()).await?;
+    finish(&state, &user, &csrf, &form.csv, outcome).await
+}
 
-    let count = match_count(&state, current.as_ref().map(|t| t.id)).await?;
-    let keep_csv = if errors.is_empty() {
-        ""
-    } else {
-        form.csv.as_str()
+#[derive(Deserialize)]
+pub struct BuiltinForm {
+    csrf: String,
+    #[serde(default)]
+    replace: Option<String>,
+}
+
+/// One of the draws that ship with the binary.
+pub async fn import_builtin(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    csrf: CsrfToken,
+    Path(slug): Path<String>,
+    Form(form): Form<BuiltinForm>,
+) -> AppResult<Response> {
+    csrf.verify(&form.csrf)?;
+    let Some(builtin) = draw::builtin(&slug) else {
+        return Err(AppError::NotFound);
     };
-    render(&ImportPage {
-        user: Some(&user),
-        csrf: csrf.value(),
-        has_tournament: current.is_some(),
-        match_count: count,
-        csv: keep_csv,
-        errors,
-        notice,
-    })
+    let outcome = run_import(&state, &user, builtin.csv, form.replace.is_some()).await?;
+    finish(&state, &user, &csrf, "", outcome).await
+}
+
+/// An uploaded CSV file (multipart form).
+pub async fn import_file(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    csrf: CsrfToken,
+    mut multipart: Multipart,
+) -> AppResult<Response> {
+    let (mut token, mut bytes, mut replace) = (String::new(), Vec::new(), false);
+    while let Some(field) = multipart.next_field().await.map_err(bad_upload)? {
+        match field.name() {
+            Some("csrf") => token = field.text().await.map_err(bad_upload)?,
+            Some("file") => bytes = field.bytes().await.map_err(bad_upload)?.to_vec(),
+            Some("replace") => replace = true,
+            _ => {}
+        }
+    }
+    csrf.verify(&token)?;
+    let outcome = if bytes.is_empty() {
+        Err(vec!["Kies eerst een CSV-bestand.".to_owned()])
+    } else {
+        match String::from_utf8(bytes) {
+            // Spreadsheet exports often start with a byte order mark.
+            Ok(text) => {
+                run_import(&state, &user, text.trim_start_matches('\u{feff}'), replace).await?
+            }
+            Err(_) => Err(vec![
+                "Het bestand is geen tekstbestand in UTF-8. Sla het op als \"CSV UTF-8\"."
+                    .to_owned(),
+            ]),
+        }
+    };
+    finish(&state, &user, &csrf, "", outcome).await
+}
+
+fn bad_upload(err: axum::extract::multipart::MultipartError) -> AppError {
+    tracing::warn!(error = %err, "draw upload failed");
+    AppError::BadRequest("Het bestand kon niet worden gelezen. Probeer het opnieuw.".to_owned())
 }

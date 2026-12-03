@@ -222,8 +222,9 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
    Another admin: `printf '%s\n' 'wachtwoord…' | runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml create-user --name … --email … --admin`,
    or an admin invite link (`… invite --admin`, or *Uitnodiging maken* with *Maakt beheerder*).
 2. *Beheer → Toernooi*: check name, first match and deadline (Dutch time).
-3. *Beheer → Loting importeren*: paste the draw CSV, then check the categories
-   under *Spelers & categorieën*.
+3. *Beheer → Loting importeren*: click *Loting PDC WK 2026/27 laden* (the
+   draw ships with Dartpijl, `draws/wk-2026-27.csv`), or upload your own CSV
+   file, then check the categories under *Spelers & categorieën*.
 4. *Beheer → Uitnodiging maken*: one link for work and one for friends, e.g.
    30 uses, 7 days. Co-admins get a link with *Maakt beheerder*.
 

@@ -108,6 +108,24 @@ fn parse_player(
     })
 }
 
+/// A draw that ships with the binary, loaded with one button in Beheer.
+pub struct BuiltinDraw {
+    pub slug: &'static str,
+    pub name: &'static str,
+    pub csv: &'static str,
+}
+
+/// The PDC World Championship 2026/27 (128 players, Alexandra Palace).
+pub const BUILTIN: &[BuiltinDraw] = &[BuiltinDraw {
+    slug: "wk-2026-27",
+    name: "PDC WK 2026/27",
+    csv: include_str!("../draws/wk-2026-27.csv"),
+}];
+
+pub fn builtin(slug: &str) -> Option<&'static BuiltinDraw> {
+    BUILTIN.iter().find(|d| d.slug == slug)
+}
+
 /// Parse and validate the draw. Returns all problems at once.
 pub fn parse_csv(input: &str) -> Result<Vec<DrawMatch>, Vec<String>> {
     let mut reader = csv::ReaderBuilder::new()
@@ -447,5 +465,20 @@ mod tests {
         let errors = parse_csv("2;1;A;;B;;\n1;2;C;;D\n").expect_err("invalid");
         assert!(errors[0].contains("alleen ronde 1"));
         assert!(errors[1].contains("minimaal 6 velden"));
+    }
+}
+
+#[cfg(test)]
+mod builtin_tests {
+    use super::*;
+
+    #[test]
+    fn builtin_draws_are_valid() {
+        for draw in BUILTIN {
+            let parsed = parse_csv(draw.csv).unwrap_or_else(|e| panic!("{}: {e:?}", draw.slug));
+            assert_eq!(parsed.len(), 64, "{}", draw.slug);
+        }
+        assert!(builtin("wk-2026-27").is_some());
+        assert!(builtin("nope").is_none());
     }
 }
