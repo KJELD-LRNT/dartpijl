@@ -236,6 +236,7 @@ pub async fn register(
     State(state): State<AppState>,
     csrf: CsrfToken,
     jar: CookieJar,
+    ClientIp(ip): ClientIp,
     Path(token): Path<String>,
     Form(form): Form<RegisterForm>,
 ) -> AppResult<Response> {
@@ -291,6 +292,15 @@ pub async fn register(
     };
 
     tracing::info!(user_id, "new participant registered");
+    log_attempt(
+        &state,
+        time_util::now(),
+        form.email.trim(),
+        Some(user_id),
+        ip,
+        "registered",
+    )
+    .await?;
     let cookie = start_session(&state, user_id, true).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
 }
@@ -353,6 +363,7 @@ pub async fn reset(
     State(state): State<AppState>,
     csrf: CsrfToken,
     jar: CookieJar,
+    ClientIp(ip): ClientIp,
     Path(token): Path<String>,
     Form(form): Form<ResetForm>,
 ) -> AppResult<Response> {
@@ -399,6 +410,15 @@ pub async fn reset(
     // A new password also lifts a lockout from failed logins.
     state.login_guard.success(&target.email);
     tracing::info!(user_id, "password reset");
+    log_attempt(
+        &state,
+        time_util::now(),
+        &target.email,
+        Some(user_id),
+        ip,
+        "reset",
+    )
+    .await?;
     let cookie = start_session(&state, user_id, true).await?;
     Ok((jar.add(cookie), Redirect::to("/")).into_response())
 }

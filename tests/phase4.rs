@@ -314,7 +314,7 @@ async fn csv_export_leaves_out_secrets() {
         .next()
         .unwrap_or_default()
         .to_owned();
-    assert_eq!(header, "id;name;email;is_admin;created_at");
+    assert_eq!(header, "id;name;email;is_admin;created_at;last_seen_at");
     assert!(!users.body.contains("argon2"));
     let invites = send(&s.t.app, get("/admin/export/invites.csv", &s.admin)).await;
     assert!(!invites.body.contains("token_hash"));

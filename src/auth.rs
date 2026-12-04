@@ -141,6 +141,9 @@ pub struct User {
     pub is_admin: bool,
 }
 
+/// How often `users.last_seen_at` is refreshed, in seconds.
+const LAST_SEEN_EVERY: i64 = 5 * 60;
+
 async fn user_from_parts(parts: &mut Parts, state: &AppState) -> Result<Option<User>, AppError> {
     if let Some(user) = parts.extensions.get::<User>() {
         return Ok(Some(user.clone()));
@@ -151,20 +154,39 @@ async fn user_from_parts(parts: &mut Parts, state: &AppState) -> Result<Option<U
     };
     let id = hash_token(cookie.value());
     let now = now();
-    let user = sqlx::query_as!(
-        User,
-        r#"SELECT u.id AS "id!", u.name, u.email, u.is_admin
+    let Some(row) = sqlx::query!(
+        r#"SELECT u.id AS "id!", u.name, u.email, u.is_admin, u.last_seen_at
            FROM sessions s JOIN users u ON u.id = s.user_id
            WHERE s.id = ? AND s.expires_at > ?"#,
         id,
         now
     )
     .fetch_optional(&state.db)
-    .await?;
-    if let Some(user) = &user {
-        parts.extensions.insert(user.clone());
+    .await?
+    else {
+        return Ok(None);
+    };
+    // "Laatst actief" for the admin; one write per few minutes at most.
+    if row
+        .last_seen_at
+        .is_none_or(|seen| now - seen >= LAST_SEEN_EVERY)
+    {
+        sqlx::query!(
+            "UPDATE users SET last_seen_at = ? WHERE id = ?",
+            now,
+            row.id
+        )
+        .execute(&state.db)
+        .await?;
     }
-    Ok(user)
+    let user = User {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        is_admin: row.is_admin,
+    };
+    parts.extensions.insert(user.clone());
+    Ok(Some(user))
 }
 
 /// The logged-in user, if any.

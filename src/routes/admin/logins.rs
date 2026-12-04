@@ -19,6 +19,12 @@ struct Row {
     outcome: String,
 }
 
+struct ActiveRow {
+    name: String,
+    email: String,
+    at: String,
+}
+
 struct IpRow {
     ip: String,
     failed: i64,
@@ -30,6 +36,7 @@ struct LoginsPage<'a> {
     user: Option<&'a User>,
     csrf: &'a str,
     rows: Vec<Row>,
+    active: Vec<ActiveRow>,
     top_ips: Vec<IpRow>,
     failed_day: i64,
     blocked_day: i64,
@@ -55,6 +62,21 @@ pub async fn show(
         name: r.name,
         ip: r.ip,
         outcome: r.outcome,
+    })
+    .collect();
+    let week = now() - 7 * 24 * 3600;
+    let active = sqlx::query!(
+        r#"SELECT name, email, last_seen_at AS "at!: i64" FROM users
+           WHERE last_seen_at >= ? ORDER BY last_seen_at DESC"#,
+        week
+    )
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .map(|r| ActiveRow {
+        name: r.name,
+        email: r.email,
+        at: format_dutch(r.at),
     })
     .collect();
     let top_ips = sqlx::query!(
@@ -83,6 +105,7 @@ pub async fn show(
         user: Some(&user),
         csrf: csrf.value(),
         rows,
+        active,
         top_ips,
         failed_day: counts.failed,
         blocked_day: counts.blocked,

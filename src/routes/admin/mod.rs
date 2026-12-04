@@ -33,8 +33,8 @@ struct UserRow {
     created_at: String,
     has_team: bool,
     predictions: i64,
-    /// Start of the newest session, empty when never logged in since.
-    last_login: String,
+    /// Last visit (with a cookie or a fresh login), empty when never.
+    last_seen: String,
     me: bool,
 }
 
@@ -96,7 +96,7 @@ async fn load_participants<'a>(
                   EXISTS (SELECT 1 FROM teams t WHERE t.user_id = u.id
                           AND t.submitted_at IS NOT NULL) AS "has_team!: bool",
                   (SELECT COUNT(*) FROM predictions p WHERE p.user_id = u.id) AS "predictions!: i64",
-                  (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS "last_login?: i64"
+                  u.last_seen_at
            FROM users u ORDER BY u.name COLLATE NOCASE, u.created_at"#
     )
     .fetch_all(&state.db)
@@ -111,7 +111,7 @@ async fn load_participants<'a>(
         created_at: format_dutch(r.created_at),
         has_team: r.has_team,
         predictions: r.predictions,
-        last_login: r.last_login.map(format_dutch).unwrap_or_default(),
+        last_seen: r.last_seen_at.map(format_dutch).unwrap_or_default(),
     })
     .collect();
 

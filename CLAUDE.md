@@ -67,7 +67,8 @@ plan (in Dutch) is in `docs/opzet.md`.
   with an independent SQL cross-check of the points. Run it after changing
   scoring rules.
 - `src/guard.rs`: in-app fail2ban (account lock after 5 failed logins, IP block
-  after 20, per 15 min, in memory); attempts go into `login_log`. Inline
+  after 20, per 15 min, in memory); attempts go into `login_log`, as do
+  registrations (`registered`) and reset-link logins (`reset`). Inline
   scripts are blocked by the CSP: behaviour goes in `static/dartpijl.js`.
 - Admin pages extend `templates/admin/_layout.html` (grouped side menu, like
   kwartje's settings menu); `/admin` is an overview of tiles (what needs
@@ -76,6 +77,8 @@ plan (in Dutch) is in `docs/opzet.md`.
   (`auth::delete_user`, cascades, audit `user_deleted`, then standings refresh).
 - Login: "Ingelogd blijven" gives a `session_days` cookie; without it the
   cookie lasts the browser session (12 hours on the server).
+  `users.last_seen_at` is refreshed on authenticated requests (at most every
+  5 minutes, `auth::user_from_parts`): "Laatst actief" for the admin.
 - `src/resets.rs`: password reset links made by an admin (no e-mail): one-time,
   24 hours, newest wins, ends all sessions; `/wachtwoord/{token}`.
 - `src/backup.rs`: hourly `VACUUM INTO` snapshots (`dartpijl backup` for a manual one).
