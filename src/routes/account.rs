@@ -3,7 +3,7 @@
 
 use askama::Template;
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::cookie::CookieJar;
 use serde::Deserialize;
@@ -15,7 +15,7 @@ use crate::auth::{
 };
 use crate::csrf::CsrfToken;
 use crate::error::{AppError, AppResult};
-use crate::invites::{self, RedeemError, Registration};
+use crate::invites::{self, InviteStatus, RedeemError, Registration};
 use crate::net::ClientIp;
 use crate::resets::{self, ResetError};
 use crate::state::AppState;
@@ -36,14 +36,26 @@ struct LoginPage<'a> {
     error: Option<&'a str>,
 }
 
-pub async fn login_form(MaybeUser(user): MaybeUser, csrf: CsrfToken) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct LoginQuery {
+    /// Prefill, from the registration page when the address already exists.
+    #[serde(default)]
+    email: Option<String>,
+}
+
+pub async fn login_form(
+    MaybeUser(user): MaybeUser,
+    csrf: CsrfToken,
+    Query(query): Query<LoginQuery>,
+) -> AppResult<Response> {
     if user.is_some() {
         return Ok(Redirect::to("/").into_response());
     }
+    let email = query.email.as_deref().unwrap_or("").trim();
     render(&LoginPage {
         user: None,
         csrf: csrf.value(),
-        email: "",
+        email: if email.len() <= 254 { email } else { "" },
         error: None,
     })
 }
@@ -173,9 +185,13 @@ struct RegisterPage<'a> {
     csrf: &'a str,
     token: &'a str,
     valid: bool,
+    /// Why the invite can't be used, when `valid` is false.
+    invalid_reason: &'a str,
     name: &'a str,
     email: &'a str,
     error: Option<&'a str>,
+    /// The e-mail address already has an account: offer the login page.
+    email_taken: bool,
     min_password_len: usize,
 }
 
@@ -184,15 +200,17 @@ pub async fn register_form(
     csrf: CsrfToken,
     Path(token): Path<String>,
 ) -> AppResult<Response> {
-    let valid = invites::is_valid(&state.db, &token).await?;
+    let status = invites::status(&state.db, &token).await?;
     render(&RegisterPage {
         user: None,
         csrf: csrf.value(),
         token: &token,
-        valid,
+        valid: status == InviteStatus::Valid,
+        invalid_reason: status.message(),
         name: "",
         email: "",
         error: None,
+        email_taken: false,
         min_password_len: MIN_PASSWORD_LEN,
     })
 }
@@ -223,21 +241,23 @@ pub async fn register(
 ) -> AppResult<Response> {
     csrf.verify(&form.csrf)?;
 
-    let page_with_error = |error: &'static str, valid: bool| {
+    let page = |error: Option<&'static str>, status: InviteStatus, email_taken: bool| {
         render(&RegisterPage {
             user: None,
             csrf: csrf.value(),
             token: &token,
-            valid,
+            valid: status == InviteStatus::Valid,
+            invalid_reason: status.message(),
             name: form.name.trim(),
             email: form.email.trim(),
-            error: Some(error),
+            error,
+            email_taken,
             min_password_len: MIN_PASSWORD_LEN,
         })
     };
 
     if let Err(error) = validate_registration(&form) {
-        return page_with_error(error, true);
+        return page(Some(error), InviteStatus::Valid, false);
     }
 
     let registration = Registration {
@@ -248,14 +268,21 @@ pub async fn register(
     let user_id = match invites::redeem(&state.db, &token, registration).await {
         Ok(id) => id,
         Err(RedeemError::InvalidInvite) => {
-            return page_with_error(
-                "Deze uitnodiging is ongeldig, verlopen of al gebruikt.",
-                false,
-            );
+            let status = invites::status(&state.db, &token).await?;
+            // Valid again by now (a race): show the plain reason anyway.
+            let status = if status == InviteStatus::Valid {
+                InviteStatus::UsedUp
+            } else {
+                status
+            };
+            return page(None, status, false);
         }
         Err(RedeemError::EmailTaken) => {
-            return page_with_error(
-                "Er bestaat al een account met dit e-mailadres. Log in of vraag de beheerder om hulp.",
+            return page(
+                Some(
+                    "Er bestaat al een account met dit e-mailadres. Log in met dat account, of vul een ander e-mailadres in als je je hebt vergist.",
+                ),
+                InviteStatus::Valid,
                 true,
             );
         }
