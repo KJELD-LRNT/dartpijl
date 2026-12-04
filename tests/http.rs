@@ -34,7 +34,7 @@ async fn invite_register_logout_login() {
 
     // The invite is single use.
     let again = send(&t.app, get(&format!("/invite/{token}"), "")).await;
-    assert!(again.body.contains("ongeldig, verlopen of al gebruikt"));
+    assert!(again.body.contains("al gebruikt"));
 
     // Logout ends the session server-side.
     let csrf_cookie = cookies.split("; ").next().expect("csrf");
@@ -126,6 +126,7 @@ async fn an_email_address_registers_only_once() {
             "{email}: {}",
             reply.body
         );
+        assert!(reply.body.contains(r#"action="/login""#), "login button");
         assert!(
             dartpijl::invites::is_valid(&t.state.db, &token)
                 .await
@@ -549,4 +550,48 @@ async fn admin_can_delete_a_participant_but_not_themselves() {
     )
     .await;
     assert_eq!(reply.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn login_page_prefills_the_email_from_the_link() {
+    let t = test_app("203.0.113.1:5000").await;
+    let page = send(&t.app, get("/login?email=piet%40example.nl", "")).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(
+        page.body.contains(r#"value="piet@example.nl""#),
+        "{}",
+        page.body
+    );
+}
+
+#[tokio::test]
+async fn dead_invite_links_say_why() {
+    let t = test_app("203.0.113.1:5000").await;
+    let page = send(&t.app, get("/invite/onzin", "")).await;
+    assert!(
+        page.body.contains("uitnodigingslink klopt niet"),
+        "{}",
+        page.body
+    );
+
+    let expired = invite(&t.state, false).await;
+    sqlx::query("UPDATE invites SET expires_at = 1")
+        .execute(&t.state.db)
+        .await
+        .expect("expire");
+    let page = send(&t.app, get(&format!("/invite/{expired}"), "")).await;
+    assert!(page.body.contains("is verlopen"), "{}", page.body);
+
+    let used = invite(&t.state, false).await;
+    register(&t, &used, "piet@example.nl").await;
+    let page = send(&t.app, get(&format!("/invite/{used}"), "")).await;
+    assert!(page.body.contains("al gebruikt"), "{}", page.body);
+
+    let revoked = invite(&t.state, false).await;
+    sqlx::query("UPDATE invites SET revoked_at = 1 WHERE uses = 0 AND expires_at > 1")
+        .execute(&t.state.db)
+        .await
+        .expect("revoke");
+    let page = send(&t.app, get(&format!("/invite/{revoked}"), "")).await;
+    assert!(page.body.contains("ingetrokken"), "{}", page.body);
 }

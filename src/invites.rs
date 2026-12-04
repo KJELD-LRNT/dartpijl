@@ -36,18 +36,57 @@ pub async fn create(db: &SqlitePool, invite: NewInvite) -> Result<String, sqlx::
     Ok(token)
 }
 
-/// Returns whether the invite exists, is not expired and has uses left.
-pub async fn is_valid(db: &SqlitePool, token: &str) -> Result<bool, sqlx::Error> {
+/// What an invite link is worth right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InviteStatus {
+    Valid,
+    /// No invite with this token (mistyped or cut-off link).
+    Unknown,
+    Revoked,
+    Expired,
+    UsedUp,
+}
+
+impl InviteStatus {
+    /// The explanation shown on the registration page.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::Valid => "",
+            Self::Unknown => {
+                "Deze uitnodigingslink klopt niet. Controleer of je de hele link hebt gekopieerd, of vraag de beheerder om een nieuwe."
+            }
+            Self::Revoked => {
+                "Deze uitnodiging is ingetrokken. Vraag de beheerder om een nieuwe link."
+            }
+            Self::Expired => "Deze uitnodiging is verlopen. Vraag de beheerder om een nieuwe link.",
+            Self::UsedUp => {
+                "Deze uitnodiging is al gebruikt. Heb je je al aangemeld? Log dan in. Anders kan de beheerder je een nieuwe link sturen."
+            }
+        }
+    }
+}
+
+/// The state of an invite. Revoked wins over expired, expired over used up.
+pub async fn status(db: &SqlitePool, token: &str) -> Result<InviteStatus, sqlx::Error> {
     let token_hash = hash_token(token);
-    let now = now();
-    let row = sqlx::query_scalar!(
-        "SELECT 1 FROM invites WHERE token_hash = ? AND expires_at > ? AND uses < max_uses AND revoked_at IS NULL",
-        token_hash,
-        now
+    let row = sqlx::query!(
+        "SELECT expires_at, uses, max_uses, revoked_at FROM invites WHERE token_hash = ?",
+        token_hash
     )
     .fetch_optional(db)
     .await?;
-    Ok(row.is_some())
+    Ok(match row {
+        None => InviteStatus::Unknown,
+        Some(r) if r.revoked_at.is_some() => InviteStatus::Revoked,
+        Some(r) if r.expires_at <= now() => InviteStatus::Expired,
+        Some(r) if r.uses >= r.max_uses => InviteStatus::UsedUp,
+        Some(_) => InviteStatus::Valid,
+    })
+}
+
+/// Returns whether the invite exists, is not expired and has uses left.
+pub async fn is_valid(db: &SqlitePool, token: &str) -> Result<bool, sqlx::Error> {
+    Ok(status(db, token).await? == InviteStatus::Valid)
 }
 
 #[derive(Debug, thiserror::Error)]

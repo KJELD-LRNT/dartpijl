@@ -4,6 +4,12 @@
 <section class="card narrow">
   <h1>Doe mee aan de poule</h1>
   {% if let Some(error) = error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if email_taken %}
+  <form method="get" action="/login" class="inline-action">
+    <input type="hidden" name="email" value="{{ email }}">
+    <button type="submit">Naar inloggen</button>
+  </form>
+  {% endif %}
   {% if valid %}
   <p>Maak een account aan om mee te spelen in de WK Darts Poule.</p>
   <form method="post" action="/invite/{{ token }}">
@@ -23,8 +29,8 @@
     <button type="submit">Account aanmaken</button>
   </form>
   {% else %}
-  <p>Deze uitnodiging is ongeldig, verlopen of al gebruikt. Vraag de beheerder om een nieuwe link.</p>
-  <p><a href="/login">Naar inloggen</a></p>
+  <p class="error" role="alert">{{ invalid_reason }}</p>
+  <p><a href="/login" class="button secondary">Naar inloggen</a></p>
   {% endif %}
 </section>
 {% endblock %}

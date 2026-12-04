@@ -1,6 +1,6 @@
 [package]
 name = "dartpijl"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Self-hosted PDC World Darts Championship pool"
 license = "AGPL-3.0-or-later"
