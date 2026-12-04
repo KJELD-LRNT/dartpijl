@@ -72,14 +72,14 @@
   <h2>Deelnemers ({{ users.len() }})</h2>
   <p class="muted small">Twee keer aangemeld? Kijk bij team, voorspellingen en laatst ingelogd welk account in gebruik is, en verwijder het andere.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Laatst ingelogd</th><th>Team</th><th class="num">Voorsp.</th><th>Rol</th><th></th></tr></thead>
+    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Laatst actief</th><th>Team</th><th class="num">Voorsp.</th><th>Rol</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
       <tr>
         <td>{{ u.name }}{% if u.me %} <span class="muted small">(jij)</span>{% endif %}</td>
         <td>{{ u.email }}</td>
         <td>{{ u.created_at }}</td>
-        <td>{% if u.last_login.is_empty() %}<span class="muted">–</span>{% else %}{{ u.last_login }}{% endif %}</td>
+        <td>{% if u.last_seen.is_empty() %}<span class="muted">–</span>{% else %}{{ u.last_seen }}{% endif %}</td>
         <td>{% if u.has_team %}ja{% else %}<span class="muted">nee</span>{% endif %}</td>
         <td class="num">{{ u.predictions }}</td>
         <td>{% if u.is_admin %}beheerder{% else %}deelnemer{% endif %}</td>

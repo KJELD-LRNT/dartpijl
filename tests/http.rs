@@ -640,4 +640,18 @@ async fn registering_shows_up_in_the_login_log() {
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains("piet@example.nl"), "{}", page.body);
     assert!(page.body.contains("aangemeld"));
+    assert!(page.body.contains("Recent actief"));
+
+    // A visit on a remembered session counts as activity.
+    sqlx::query("UPDATE users SET last_seen_at = NULL")
+        .execute(&t.state.db)
+        .await
+        .expect("reset");
+    send(&t.app, get("/", &admin)).await;
+    let seen: Vec<Option<i64>> = sqlx::query_scalar("SELECT last_seen_at FROM users ORDER BY id")
+        .fetch_all(&t.state.db)
+        .await
+        .expect("seen");
+    assert!(seen[0].is_some(), "admin seen");
+    assert!(seen[1].is_none(), "piet not seen");
 }

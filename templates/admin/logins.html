@@ -3,7 +3,7 @@
 {% block admin %}
 <section class="card">
   <h1>Inlogpogingen</h1>
-  <p>Elke manier om binnen te komen staat hieronder: inloggen, aanmelden met een uitnodiging en een nieuw wachtwoord via een resetlink. Wie "Ingelogd blijven" aanvinkt (of zich net heeft aangemeld), hoeft 30 dagen niet opnieuw in te loggen en komt in die tijd dus niet terug in deze lijst. Wanneer iemand voor het laatst is ingelogd zie je bij <a href="/admin/deelnemers">Deelnemers</a>.</p>
+  <p>Elke manier om binnen te komen staat hieronder: inloggen, aanmelden met een uitnodiging en een nieuw wachtwoord via een resetlink. Wie "Ingelogd blijven" aanvinkt (of zich net heeft aangemeld), hoeft 30 dagen niet opnieuw in te loggen en komt in die tijd niet terug in die lijst; zulke bezoeken zie je onder <a href="#actief">Recent actief</a>.</p>
   <p>Na 5 mislukte pogingen op één account gaat dat account 15 minuten op slot. Na 20 mislukte pogingen vanaf één IP-adres wordt dat adres 15 minuten geweerd. Een herstart van de service heft alle blokkades direct op.</p>
   <div class="table-wrap"><table>
     <tbody>
@@ -17,6 +17,19 @@
     <thead><tr><th>IP-adres</th><th class="num">Pogingen</th></tr></thead>
     <tbody>
       {% for r in top_ips %}<tr><td><code>{{ r.ip }}</code></td><td class="num">{{ r.failed }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<section class="card" id="actief">
+  <h2>Recent actief (7 dagen)</h2>
+  <p class="muted small">Elk bezoek telt, ook als iemand nog ingelogd was. De tijd wordt hooguit eens per 5 minuten bijgewerkt.</p>
+  {% if active.is_empty() %}<p class="muted">Niemand actief in de laatste 7 dagen.</p>{% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Naam</th><th>E-mailadres</th><th>Laatst actief</th></tr></thead>
+    <tbody>
+      {% for a in active %}<tr><td>{{ a.name }}</td><td>{{ a.email }}</td><td class="small">{{ a.at }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
   {% endif %}

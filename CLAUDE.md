@@ -77,6 +77,8 @@ plan (in Dutch) is in `docs/opzet.md`.
   (`auth::delete_user`, cascades, audit `user_deleted`, then standings refresh).
 - Login: "Ingelogd blijven" gives a `session_days` cookie; without it the
   cookie lasts the browser session (12 hours on the server).
+  `users.last_seen_at` is refreshed on authenticated requests (at most every
+  5 minutes, `auth::user_from_parts`): "Laatst actief" for the admin.
 - `src/resets.rs`: password reset links made by an admin (no e-mail): one-time,
   24 hours, newest wins, ends all sessions; `/wachtwoord/{token}`.
 - `src/backup.rs`: hourly `VACUUM INTO` snapshots (`dartpijl backup` for a manual one).

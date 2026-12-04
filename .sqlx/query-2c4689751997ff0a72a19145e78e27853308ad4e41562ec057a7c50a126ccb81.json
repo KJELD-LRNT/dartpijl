@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT u.id AS \"id!\", u.name, u.email, u.is_admin, u.created_at,\n                  EXISTS (SELECT 1 FROM teams t WHERE t.user_id = u.id\n                          AND t.submitted_at IS NOT NULL) AS \"has_team!: bool\",\n                  (SELECT COUNT(*) FROM predictions p WHERE p.user_id = u.id) AS \"predictions!: i64\",\n                  (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS \"last_login?: i64\"\n           FROM users u ORDER BY u.name COLLATE NOCASE, u.created_at",
+  "query": "SELECT u.id AS \"id!\", u.name, u.email, u.is_admin, u.created_at,\n                  EXISTS (SELECT 1 FROM teams t WHERE t.user_id = u.id\n                          AND t.submitted_at IS NOT NULL) AS \"has_team!: bool\",\n                  (SELECT COUNT(*) FROM predictions p WHERE p.user_id = u.id) AS \"predictions!: i64\",\n                  u.last_seen_at\n           FROM users u ORDER BY u.name COLLATE NOCASE, u.created_at",
   "describe": {
     "columns": [
       {
@@ -71,10 +71,15 @@
         "origin": "Expression"
       },
       {
-        "name": "last_login?: i64",
+        "name": "last_seen_at",
         "ordinal": 7,
         "type_info": "Integer",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_seen_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -91,5 +96,5 @@
       true
     ]
   },
-  "hash": "29b176ba3698543edae2929c9bfc41fc05ea7d069fa2ebffe662b5a766f452ad"
+  "hash": "2c4689751997ff0a72a19145e78e27853308ad4e41562ec057a7c50a126ccb81"
 }
