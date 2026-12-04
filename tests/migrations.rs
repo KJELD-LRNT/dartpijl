@@ -171,3 +171,60 @@ async fn categories_2026_moves_players_and_empties_open_teams() {
             .expect("audit");
     assert_eq!(audit, 1);
 }
+
+#[tokio::test]
+async fn login_log_entries_keeps_rows_and_adds_recent_registrations() {
+    let db = pool().await;
+    migrator_before("login log entries")
+        .run(&db)
+        .await
+        .expect("old migrations");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs() as i64;
+    exec(
+        &db,
+        "INSERT INTO users (id, name, email, password_hash, created_at) VALUES (1, 'Anna', 'a@example.nl', 'x', 0), (2, 'Bram', 'b@example.nl', 'x', 0)",
+    )
+    .await;
+    for (user, at) in [(1, now - 3600), (2, now - 60 * 86400)] {
+        sqlx::query(
+            "INSERT INTO audit_log (user_id, action, entity, entity_id, created_at) VALUES (?, 'register', 'user', ?, ?)",
+        )
+        .bind(user)
+        .bind(user.to_string())
+        .bind(at)
+        .execute(&db)
+        .await
+        .expect("audit");
+    }
+    exec(
+        &db,
+        "INSERT INTO login_log (created_at, email, user_id, ip, outcome) VALUES (5, 'a@example.nl', 1, '198.51.100.7', 'failed')",
+    )
+    .await;
+
+    dartpijl::db::MIGRATOR
+        .run(&db)
+        .await
+        .expect("new migrations");
+
+    let rows: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT email, ip, outcome FROM login_log ORDER BY id")
+            .fetch_all(&db)
+            .await
+            .expect("rows");
+    // Bram registered 60 days ago: older than the log's retention.
+    assert_eq!(
+        rows,
+        [
+            (
+                "a@example.nl".into(),
+                "198.51.100.7".into(),
+                "failed".into()
+            ),
+            ("a@example.nl".into(), "".into(), "registered".into()),
+        ]
+    );
+}

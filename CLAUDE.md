@@ -67,7 +67,8 @@ plan (in Dutch) is in `docs/opzet.md`.
   with an independent SQL cross-check of the points. Run it after changing
   scoring rules.
 - `src/guard.rs`: in-app fail2ban (account lock after 5 failed logins, IP block
-  after 20, per 15 min, in memory); attempts go into `login_log`. Inline
+  after 20, per 15 min, in memory); attempts go into `login_log`, as do
+  registrations (`registered`) and reset-link logins (`reset`). Inline
   scripts are blocked by the CSP: behaviour goes in `static/dartpijl.js`.
 - Admin pages extend `templates/admin/_layout.html` (grouped side menu, like
   kwartje's settings menu); `/admin` is an overview of tiles (what needs

@@ -3,6 +3,7 @@
 {% block admin %}
 <section class="card">
   <h1>Inlogpogingen</h1>
+  <p>Elke manier om binnen te komen staat hieronder: inloggen, aanmelden met een uitnodiging en een nieuw wachtwoord via een resetlink. Wie "Ingelogd blijven" aanvinkt (of zich net heeft aangemeld), hoeft 30 dagen niet opnieuw in te loggen en komt in die tijd dus niet terug in deze lijst. Wanneer iemand voor het laatst is ingelogd zie je bij <a href="/admin/deelnemers">Deelnemers</a>.</p>
   <p>Na 5 mislukte pogingen op één account gaat dat account 15 minuten op slot. Na 20 mislukte pogingen vanaf één IP-adres wordt dat adres 15 minuten geweerd. Een herstart van de service heft alle blokkades direct op.</p>
   <div class="table-wrap"><table>
     <tbody>
@@ -22,7 +23,7 @@
 </section>
 
 <section class="card">
-  <h2>Laatste 200 pogingen</h2>
+  <h2>Laatste 200 (30 dagen bewaard)</h2>
   {% if rows.is_empty() %}<p class="muted">Nog geen inlogpogingen.</p>{% else %}
   <div class="table-wrap"><table>
     <thead><tr><th>Tijd</th><th>E-mailadres</th><th>IP-adres</th><th>Resultaat</th></tr></thead>
@@ -31,8 +32,8 @@
       <tr>
         <td class="small">{{ r.at }}</td>
         <td>{{ r.email }}{% if let Some(n) = r.name %} <span class="muted small">({{ n }})</span>{% endif %}</td>
-        <td><code>{{ r.ip }}</code></td>
-        <td>{% if r.outcome == "ok" %}<span class="badge open">gelukt</span>{% else if r.outcome == "failed" %}<span class="badge closed">mislukt</span>{% else %}<span class="badge closed">geweerd</span>{% endif %}</td>
+        <td>{% if r.ip.is_empty() %}<span class="muted">onbekend</span>{% else %}<code>{{ r.ip }}</code>{% endif %}</td>
+        <td>{% if r.outcome == "ok" %}<span class="badge open">gelukt</span>{% else if r.outcome == "registered" %}<span class="badge open">aangemeld</span>{% else if r.outcome == "reset" %}<span class="badge open">nieuw wachtwoord</span>{% else if r.outcome == "failed" %}<span class="badge closed">mislukt</span>{% else %}<span class="badge closed">geweerd</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

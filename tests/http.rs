@@ -340,7 +340,15 @@ async fn failed_logins_lock_the_account_and_are_logged() {
         .expect("log");
     assert_eq!(
         logged,
-        ["failed", "failed", "failed", "failed", "failed", "blocked"]
+        [
+            "registered",
+            "failed",
+            "failed",
+            "failed",
+            "failed",
+            "failed",
+            "blocked"
+        ]
     );
 
     let page = send(&t.app, get("/admin/inlogpogingen", &cookies)).await;
@@ -461,6 +469,11 @@ async fn admin_reset_link_sets_a_new_password() {
     .await;
     assert_eq!(done.status, StatusCode::SEE_OTHER);
     assert!(cookie(&done, "dartpijl_session").is_some());
+    let resets: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM login_log WHERE outcome = 'reset'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("log");
+    assert_eq!(resets, 1);
 
     // The old session is gone, the link is used up, the new password works.
     let old_session = send(&t.app, get("/", &piet)).await;
@@ -594,4 +607,37 @@ async fn dead_invite_links_say_why() {
         .expect("revoke");
     let page = send(&t.app, get(&format!("/invite/{revoked}"), "")).await;
     assert!(page.body.contains("ingetrokken"), "{}", page.body);
+}
+
+#[tokio::test]
+async fn registering_shows_up_in_the_login_log() {
+    let t = test_app("203.0.113.1:5000").await;
+    let token = invite(&t.state, true).await;
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let token = invite(&t.state, false).await;
+    register(&t, &token, "piet@example.nl").await;
+    let rows: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT email, ip, outcome FROM login_log ORDER BY id")
+            .fetch_all(&t.state.db)
+            .await
+            .expect("log");
+    assert_eq!(
+        rows,
+        [
+            (
+                "admin@example.nl".into(),
+                "203.0.113.1".into(),
+                "registered".into()
+            ),
+            (
+                "piet@example.nl".into(),
+                "203.0.113.1".into(),
+                "registered".into()
+            ),
+        ]
+    );
+    let page = send(&t.app, get("/admin/inlogpogingen", &admin)).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("piet@example.nl"), "{}", page.body);
+    assert!(page.body.contains("aangemeld"));
 }
