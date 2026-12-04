@@ -108,7 +108,7 @@ The 2026/27 edition runs from 11 December 2026 to 3 January 2027 (128 players,
 - Built-in login protection: account lockout after 5 failures, IP block after
   20, rate limiting, a log of every attempt (works behind a reverse proxy)
 - Strict Content Security Policy, HSTS, no inline scripts
-- Admin area only over Tailscale; changes to results go into an audit log
+- Admin area only for admin accounts; changes to results go into an audit log
 - Hourly backups, automatic restore tests, safe updates with rollback
 
 </td>
@@ -163,7 +163,6 @@ cat > dartpijl.toml <<'TOML'
 database_path = "dartpijl.db"
 bind = "127.0.0.1:8080"
 public_url = "http://127.0.0.1:8080"
-admin_subnets = ["127.0.0.0/8"]
 cookie_secure = false
 TOML
 cargo run -- invite --admin   # prints a registration link for the first admin
@@ -207,7 +206,7 @@ rolls back by itself if the new version doesn't come up. Your data in
 The [installation guide](deploy/INSTALL.md) covers:
 
 - an unprivileged **Proxmox LXC** with a systemd service
-- public access through **Pangolin** (without SSO) or **Caddy**, and the admin area over **Tailscale**
+- public access through **Pangolin** (without SSO) or **Caddy**, admin area included
 - the built-in login protection, and hooking fail2ban or CrowdSec on the proxy into it
 - automatic results, backups, restore, updates and rollback
 - a timeline up to the first match on 11 December

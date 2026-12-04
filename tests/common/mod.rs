@@ -169,10 +169,10 @@ pub struct Setup {
     pub csrf: String,
 }
 
-/// Admin on the tailnet creates a tournament with a future deadline and
+/// An admin creates a tournament with a future deadline and
 /// imports the draw.
 pub async fn setup() -> Setup {
-    let t = test_app("100.100.1.1:5000").await;
+    let t = test_app("203.0.113.1:5000").await;
     let token = invite(&t.state, true).await;
     let admin = register(&t, &token, "admin@example.nl").await;
     let csrf = csrf_value(admin.split("; ").next().expect("csrf")).to_owned();

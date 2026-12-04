@@ -1,19 +1,16 @@
-//! Client IP resolution behind a reverse proxy, the admin network guard and
-//! the rate-limit key extractor.
+//! Client IP resolution behind a reverse proxy and the rate-limit key
+//! extractor.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
+use axum::extract::ConnectInfo;
 use axum::extract::connect_info::MockConnectInfo;
-use axum::extract::{ConnectInfo, Request, State};
 use axum::http::HeaderMap;
-use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
 use ipnet::IpNet;
 use tower_governor::GovernorError;
 use tower_governor::key_extractor::KeyExtractor;
 
-use crate::error::AppError;
 use crate::state::AppState;
 
 /// Determine the real client IP.
@@ -80,38 +77,6 @@ impl axum::extract::FromRequestParts<AppState> for ClientIp {
             &parts.headers,
             &state.config.trusted_proxies,
         )))
-    }
-}
-
-/// Marks requests that arrived on the admin listener (`admin_bind`), which
-/// only `tailscale serve` (or an SSH tunnel) can reach.
-#[derive(Debug, Clone, Copy)]
-pub struct AdminListener;
-
-/// Middleware: only requests on the admin listener or from `admin_subnets`
-/// may pass. Others get a 404 so the admin area does not advertise itself.
-pub async fn require_admin_network(
-    State(state): State<AppState>,
-    req: Request,
-    next: Next,
-) -> Response {
-    if req.extensions().get::<AdminListener>().is_some() {
-        return next.run(req).await;
-    }
-    let Some(peer) = peer_ip(&req) else {
-        return AppError::NotFound.into_response();
-    };
-    let ip = client_ip(peer, req.headers(), &state.config.trusted_proxies);
-    if state
-        .config
-        .admin_subnets
-        .iter()
-        .any(|net| net.contains(&ip))
-    {
-        next.run(req).await
-    } else {
-        tracing::warn!(%ip, path = %req.uri().path(), "admin request from outside admin network");
-        AppError::NotFound.into_response()
     }
 }
 

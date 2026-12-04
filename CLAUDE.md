@@ -26,8 +26,10 @@ plan (in Dutch) is in `docs/opzet.md`.
   field and every POST handler calls `csrf.verify(&form.csrf)?` first.
 - Templates link `/static/dartpijl.css?v={{ crate::routes::asset_version() }}` (and the same for the
   script): a content hash, cached as immutable, so an update never leaves a stale stylesheet.
-- `/admin` is guarded twice: `net::require_admin_network` (Tailscale subnets,
-  proxy-aware client IP) and the `AdminUser` extractor (`is_admin`).
+- `/admin` is served on the public address and guarded by the `AdminUser`
+  extractor (`is_admin`). The old Tailscale admin settings (`admin_bind`,
+  `admin_subnets`, `admin_public`) are still accepted in the config, ignored
+  with a warning (`Config::obsolete_settings`).
 
 ## Layout
 
@@ -70,7 +72,8 @@ plan (in Dutch) is in `docs/opzet.md`.
 - Admin pages extend `templates/admin/_layout.html` (grouped side menu, like
   kwartje's settings menu); `/admin` is an overview of tiles (what needs
   attention, then status), invites and participants live on `/admin/deelnemers`.
-  Invites can be revoked (`invites.revoked_at`).
+  Invites can be revoked (`invites.revoked_at`); participants can be deleted
+  (`auth::delete_user`, cascades, audit `user_deleted`, then standings refresh).
 - Login: "Ingelogd blijven" gives a `session_days` cookie; without it the
   cookie lasts the browser session (12 hours on the server).
 - `src/resets.rs`: password reset links made by an admin (no e-mail): one-time,
@@ -97,8 +100,8 @@ plan (in Dutch) is in `docs/opzet.md`.
   Debian 12/13: `/usr/local/bin/dartpijl`, `/etc/dartpijl/dartpijl.toml`, `/var/lib/dartpijl`.
   `deploy/INSTALL.md` is the full guide. Keep the installer workflow green when
   touching `install.sh`, `deploy/**` or `dartpijl.example.toml`.
-- Public traffic on `bind` (behind the proxy), admin on `admin_bind`
-  (loopback, behind `tailscale serve`); see `net::AdminListener`.
+- One listener on `bind`, behind the reverse proxy; `net::client_ip` takes the
+  client IP from `X-Forwarded-For` only from `trusted_proxies`.
 - Logs go to stderr; stdout is for output scripts capture (`dartpijl backup`
   prints the snapshot path).
 - `dartpijl restore-test` never opens the live database; the installer runs it
@@ -126,4 +129,4 @@ cargo clippy --all-targets -- -D warnings
 ```
 
 For local development create `dartpijl.toml` (git-ignored) with
-`cookie_secure = false` and `admin_subnets = ["127.0.0.0/8"]`.
+`cookie_secure = false`.

@@ -119,7 +119,7 @@ Zonder opties: nieuwe installatie, of bijwerken als Dartpijl al geïnstalleerd i
   --purge           met --uninstall: ook alle data, back-ups, configuratie en de gebruiker
   --pre             ook test-releases (pre-releases) tonen
   --archive FILE    een lokaal releasepakket (.tar.gz) gebruiken in plaats van te downloaden
-  --yes             geen vragen: standaardkeuzes (proxy op deze machine, poorten 8080/8081)
+  --yes             geen vragen: standaardkeuzes (proxy op deze machine, poort 8080)
 
 Zonder vragen (sudo -E): DARTPIJL_PUBLIC_URL=https://…, de eerste beheerder met
 DARTPIJL_ADMIN_EMAIL, DARTPIJL_PASSWORD en eventueel DARTPIJL_ADMIN_NAME, en
@@ -351,18 +351,12 @@ Inloggen werkt alleen via HTTPS: de sessiecookie is beveiligd.
      Dartpijl luistert op het netwerkadres van deze machine en vertrouwt alleen
      het adres van die proxy.
 
-Beheer (/admin) gaat ${B}niet${R} via de proxy maar via Tailscale: Dartpijl opent daarvoor
-een tweede poort op 127.0.0.1, die 'tailscale serve' met HTTPS op je tailnet zet.
+Beheer (/admin) gaat via hetzelfde adres; alleen accounts met beheerrechten komen erin.
 
 EOF
   ask "Kies A of B" A
   ACCESS="$(printf '%s' "$REPLY" | tr '[:lower:]' '[:upper:]')"
-  ask_port "Poort voor deelnemers" 8080; PORT="$REPLY"
-  while :; do
-    ask_port "Poort voor beheer (alleen 127.0.0.1)" 8081; ADMIN_PORT="$REPLY"
-    [ "$ADMIN_PORT" != "$PORT" ] && break
-    warn "Kies een andere poort dan $PORT."; [ "$ASSUME_YES" = 1 ] && die "Poorten gelijk"
-  done
+  ask_port "Poort voor Dartpijl" 8080; PORT="$REPLY"
   case "$ACCESS" in
     A) BIND="127.0.0.1:$PORT"; TRUSTED="127.0.0.1/32" ;;
     B)
@@ -382,48 +376,7 @@ EOF
     warn "Bijvoorbeeld https://poule.example.nl (zonder / aan het eind)."; [ "$ASSUME_YES" = 1 ] && die "Ongeldig adres"
   done
   PUBLIC_URL="$REPLY"
-  ok "Deelnemers: $BIND (via de proxy), beheer: 127.0.0.1:$ADMIN_PORT (via Tailscale)"
-}
-
-# ---------- tailscale ----------
-
-setup_tailscale() {
-  local port="$1"
-  if ! command -v tailscale >/dev/null; then
-    cat <<EOF
-
-${B}Tailscale installeren?${R}
-- Het script draait dan het officiële installatiescript van Tailscale
-  (https://tailscale.com/install.sh); dat voegt hun pakketbron toe en
-  installeert 'tailscale'. Dartpijl heeft geen band met Tailscale Inc.
-- Je hebt een eigen Tailscale-account nodig en gaat bij het inloggen akkoord
-  met hun voorwaarden (https://tailscale.com/terms).
-EOF
-    [ -c /dev/net/tun ] || warn "/dev/net/tun ontbreekt. In een Proxmox-LXC moet je die eerst doorgeven; zie deploy/INSTALL.md §1."
-    # Never accept a third party's software and terms on someone's behalf.
-    if [ "$ASSUME_YES" = 1 ]; then
-      say "--yes: Tailscale wordt niet automatisch geïnstalleerd (dat vraagt jouw eigen akkoord)."
-      say "Later: curl -fsSL https://tailscale.com/install.sh | sh && tailscale up && tailscale serve --bg $port"
-      return
-    fi
-    if ! confirm "Tailscale nu installeren?" y; then
-      say "Overgeslagen. Later: curl -fsSL https://tailscale.com/install.sh | sh && tailscale up && tailscale serve --bg $port"
-      return
-    fi
-    curl -fsSL https://tailscale.com/install.sh | sh >>"$LOG" 2>&1 || { warn "Tailscale installeren mislukt (zie $LOG)"; return; }
-    ok "Tailscale geïnstalleerd"
-  fi
-  if [ "$HAS_SYSTEMD" = 1 ] && ! tailscale status >/dev/null 2>&1; then
-    say "Log in bij Tailscale: open de link die zo verschijnt en meld je aan."
-    ask "Naam van deze machine in je tailnet" dartpijl
-    tailscale up --hostname "$REPLY" </dev/null || { warn "tailscale up mislukt; draai het later zelf"; return; }
-  fi
-  if tailscale serve --bg "$port" >>"$LOG" 2>&1; then
-    ok "tailscale serve: HTTPS op je tailnet → 127.0.0.1:$port (beheer)"
-    TS_URL="$(tailscale serve status 2>/dev/null | grep -oE 'https://[^ ]+' | head -1 || true)"
-  else
-    warn "tailscale serve lukte niet. Zet in de Tailscale-console MagicDNS en HTTPS-certificaten aan en draai: tailscale serve --bg $port"
-  fi
+  ok "Dartpijl: $BIND (via de proxy)"
 }
 
 # ---------- automatic results ----------
@@ -529,7 +482,6 @@ write_config() {
   local tmp; tmp="$(mktemp)"
   sed -e "s|^database_path = .*|database_path = \"$DB\"|" \
       -e "s|^bind = .*|bind = \"$BIND\"|" \
-      -e "s|^# admin_bind = .*|admin_bind = \"127.0.0.1:$ADMIN_PORT\"|" \
       -e "s|^public_url = .*|public_url = \"$PUBLIC_URL\"|" \
       -e "s|^trusted_proxies = .*|trusted_proxies = [\"$TRUSTED\"]|" \
       -e "s|^backup_dir = .*|backup_dir = \"$BACKUPS\"|" \
@@ -537,7 +489,7 @@ write_config() {
       "$PKG/deploy/dartpijl.example.toml" >"$tmp"
   if [ -n "${SYNC_KEY:-}" ]; then sed -i -E "s|^# datasportsapi_key = .*|datasportsapi_key = \"$SYNC_KEY\"|" "$tmp"; fi
   install -o root -g "$SVC_USER" -m 0640 "$tmp" "$CONFIG"; rm -f "$tmp"
-  grep -q "^bind = \"$BIND\"" "$CONFIG" && grep -q "^admin_bind = " "$CONFIG" || die "Configuratie schrijven mislukt"
+  grep -q "^bind = \"$BIND\"" "$CONFIG" || die "Configuratie schrijven mislukt"
   ok "Configuratie geschreven: $CONFIG"
 }
 
@@ -604,7 +556,6 @@ health() {
 }
 
 current_bind() { sed -nE 's/^bind = "([^"]+)".*/\1/p' "$CONFIG" | head -1; }
-current_admin_port() { sed -nE 's/^admin_bind = "[^"]*:([0-9]+)".*/\1/p' "$CONFIG" | head -1; }
 
 start_services() {
   if [ "$HAS_SYSTEMD" = 0 ]; then warn "Geen systemd: start Dartpijl zelf met: runuser -u $SVC_USER -- $BIN --config $CONFIG serve"; return; fi
@@ -623,10 +574,10 @@ start_services() {
 }
 
 do_install() {
-  step "1/8 Controles"
+  step "1/7 Controles"
   check_os
   base_packages
-  step "2/8 Release kiezen"
+  step "2/7 Release kiezen"
   if [ -n "$ARCHIVE" ]; then TAG="(lokaal)"; else choose_release; fi
   [ -n "$TAG" ] || die "Geen release gevonden"
   [ -z "$ARCHIVE" ] && show_notes "$TAG"
@@ -637,22 +588,19 @@ do_install() {
       ok "Tijdzone Europe/Amsterdam"
     fi
   fi
-  step "3/8 Toegang"
+  step "3/7 Toegang"
   choose_access
-  step "4/8 Automatische uitslagen"
+  step "4/7 Automatische uitslagen"
   choose_sync
-  step "5/8 Installeren"
+  step "5/7 Installeren"
   install_files
   write_config
-  step "6/8 Database en eerste beheerder"
+  step "6/7 Database en eerste beheerder"
   ADMIN_LINK=""
   ADMIN_EMAIL=""
   first_admin
-  step "7/8 Starten"
+  step "7/7 Starten"
   start_services
-  TS_URL=""
-  step "8/8 Tailscale (beheer)"
-  setup_tailscale "$ADMIN_PORT"
   summary
 }
 
@@ -662,7 +610,7 @@ summary() {
 ${GRN}${B}Dartpijl $(installed_version) is geïnstalleerd.${R}
 
   Deelnemers:      $PUBLIC_URL  → proxy naar http://$(current_bind)
-  Beheer:          ${TS_URL:-https://<naam>.<tailnet>.ts.net}/admin  (tailscale serve → 127.0.0.1:$ADMIN_PORT)
+  Beheer:          $PUBLIC_URL/admin  (alleen voor beheerders)
   Configuratie:    $CONFIG
   Data:            $DATA   (back-ups elk uur in $BACKUPS, hersteltest elke nacht)
   Logboek:         journalctl -u dartpijl.service -f
@@ -677,7 +625,7 @@ EOF
   if [ -n "${ADMIN_EMAIL:-}" ]; then
     cat <<EOF
 
-${B}Beheerder:${R} log in met $ADMIN_EMAIL op ${TS_URL:-https://<naam>.<tailnet>.ts.net}/admin
+${B}Beheerder:${R} log in met $ADMIN_EMAIL op $PUBLIC_URL/admin
 Zet daar het toernooi klaar, importeer de loting en maak de uitnodigingen
 voor de deelnemers (Beheer → Uitnodiging maken).
 EOF
@@ -687,12 +635,11 @@ EOF
 
 ${B}Eerste beheerder:${R} open deze link en maak je account aan (7 dagen geldig):
   $ADMIN_LINK
-Werkt de proxy nog niet? Vervang het begin door je Tailscale-adres:
-  ${TS_URL:-https://<naam>.<tailnet>.ts.net}/invite/${ADMIN_LINK##*/invite/}
+Werkt de proxy nog niet? De link blijft 7 dagen geldig; open hem zodra de proxy werkt.
 EOF
   fi
   say ""
-  say "Proxy: stuur $PUBLIC_URL naar http://$(current_bind); blokkeer daar /admin (INSTALL.md §3)."
+  say "Proxy: stuur $PUBLIC_URL naar http://$(current_bind) (INSTALL.md §3)."
   return 0
 }
 
@@ -814,7 +761,6 @@ EOF
     id "$SVC_USER" >/dev/null 2>&1 && userdel "$SVC_USER" 2>/dev/null || true
     ok "Data, back-ups, configuratie en gebruiker verwijderd"
   fi
-  command -v tailscale >/dev/null && say "Tailscale blijft geïnstalleerd. 'tailscale serve' stoppen: tailscale serve reset"
   return 0
 }
 

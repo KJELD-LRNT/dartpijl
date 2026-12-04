@@ -2,6 +2,7 @@
 {% block title %}Deelnemers · Beheer{% endblock %}
 {% block admin %}
 <div class="page-head"><h1>Uitnodigingen &amp; deelnemers</h1></div>
+{% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
 
 {% if let Some((name, link)) = new_reset_link %}
 <section class="card">
@@ -69,21 +70,31 @@
 
 <section class="card">
   <h2>Deelnemers ({{ users.len() }})</h2>
+  <p class="muted small">Twee keer aangemeld? Kijk bij team, voorspellingen en laatst ingelogd welk account in gebruik is, en verwijder het andere.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Rol</th><th>Wachtwoord</th></tr></thead>
+    <thead><tr><th>Naam</th><th>E-mail</th><th>Sinds</th><th>Laatst ingelogd</th><th>Team</th><th class="num">Voorsp.</th><th>Rol</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
       <tr>
-        <td>{{ u.name }}</td>
+        <td>{{ u.name }}{% if u.me %} <span class="muted small">(jij)</span>{% endif %}</td>
         <td>{{ u.email }}</td>
         <td>{{ u.created_at }}</td>
+        <td>{% if u.last_login.is_empty() %}<span class="muted">–</span>{% else %}{{ u.last_login }}{% endif %}</td>
+        <td>{% if u.has_team %}ja{% else %}<span class="muted">nee</span>{% endif %}</td>
+        <td class="num">{{ u.predictions }}</td>
         <td>{% if u.is_admin %}beheerder{% else %}deelnemer{% endif %}</td>
-        <td>
+        <td><div class="actions-cell">
           <form method="post" action="/admin/deelnemers/{{ u.id }}/wachtwoord" class="inline">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <button type="submit" class="secondary small" data-confirm="Resetlink maken voor {{ u.name }}?">Resetlink</button>
           </form>
-        </td>
+          {% if !u.me %}
+          <form method="post" action="/admin/deelnemers/{{ u.id }}/verwijderen" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="danger small" data-confirm="{{ u.name }} ({{ u.email }}) verwijderen? Team, voorspellingen en bonusantwoorden gaan ook weg. Dit kun je niet ongedaan maken.">Verwijderen</button>
+          </form>
+          {% endif %}
+        </div></td>
       </tr>
     {% endfor %}
     </tbody>

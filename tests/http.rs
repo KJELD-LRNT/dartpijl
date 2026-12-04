@@ -86,18 +86,62 @@ async fn post_without_csrf_is_rejected() {
 }
 
 #[tokio::test]
-async fn admin_requires_admin_network() {
-    // Admin user, but connecting from a public address.
+async fn admin_is_served_on_the_public_address_to_admins_only() {
     let t = test_app("203.0.113.1:5000").await;
     let token = invite(&t.state, true).await;
-    let cookies = register(&t, &token, "admin@example.nl").await;
-    let reply = send(&t.app, get("/admin", &cookies)).await;
-    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let reply = send(&t.app, get("/admin", &admin)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let token = invite(&t.state, false).await;
+    let piet = register(&t, &token, "piet@example.nl").await;
+    let reply = send(&t.app, get("/admin", &piet)).await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+    let reply = send(&t.app, get("/admin", "")).await;
+    assert_ne!(reply.status, StatusCode::OK);
 }
 
 #[tokio::test]
-async fn admin_via_tailscale_can_create_invites() {
-    let t = test_app("100.101.102.103:5000").await;
+async fn an_email_address_registers_only_once() {
+    let t = test_app("203.0.113.1:5000").await;
+    let token = invite(&t.state, false).await;
+    register(&t, &token, "piet@example.nl").await;
+    // Same address, other case and stray spaces: refused, and the second
+    // invite stays unused.
+    for email in ["piet@example.nl", "PIET@Example.NL", "  piet@example.nl "] {
+        let token = invite(&t.state, false).await;
+        let page = send(&t.app, get(&format!("/invite/{token}"), "")).await;
+        let csrf = cookie(&page, "dartpijl_csrf")
+            .expect("csrf cookie")
+            .to_owned();
+        let form = format!(
+            "csrf={}&name=Piet&email={}&password=geheim-wachtwoord&password_confirm=geheim-wachtwoord",
+            csrf_value(&csrf),
+            email.replace(' ', "+").replace('@', "%40")
+        );
+        let reply = send(&t.app, post(&format!("/invite/{token}"), &csrf, &form)).await;
+        assert!(
+            reply
+                .body
+                .contains("Er bestaat al een account met dit e-mailadres"),
+            "{email}: {}",
+            reply.body
+        );
+        assert!(
+            dartpijl::invites::is_valid(&t.state.db, &token)
+                .await
+                .expect("valid")
+        );
+    }
+    let users: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("users");
+    assert_eq!(users, 1);
+}
+
+#[tokio::test]
+async fn admin_can_create_and_revoke_invites() {
+    let t = test_app("203.0.113.1:5000").await;
     let token = invite(&t.state, true).await;
     let cookies = register(&t, &token, "admin@example.nl").await;
 
@@ -170,8 +214,8 @@ async fn admin_via_tailscale_can_create_invites() {
 }
 
 #[tokio::test]
-async fn non_admin_on_tailscale_is_forbidden() {
-    let t = test_app("100.101.102.103:5000").await;
+async fn non_admin_is_forbidden() {
+    let t = test_app("203.0.113.1:5000").await;
     let token = invite(&t.state, false).await;
     let cookies = register(&t, &token, "piet@example.nl").await;
     let reply = send(&t.app, get("/admin", &cookies)).await;
@@ -241,24 +285,6 @@ async fn login_posts_are_rate_limited() {
     assert!(attempt > 10, "limited too early, at attempt {attempt}");
     // Loading the page is never limited.
     assert_eq!(send(&t.app, get("/login", "")).await.status, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn admin_listener_counts_as_admin_network() {
-    // Through `tailscale serve` the peer is loopback, not a tailnet address.
-    let t = test_app("127.0.0.1:5000").await;
-    let token = invite(&t.state, true).await;
-    let cookies = register(&t, &token, "admin@example.nl").await;
-    // On the public listener: hidden.
-    let reply = send(&t.app, get("/admin", &cookies)).await;
-    assert_eq!(reply.status, StatusCode::NOT_FOUND);
-    // On the admin listener: allowed.
-    let admin_app = t
-        .app
-        .clone()
-        .layer(axum::Extension(dartpijl::net::AdminListener));
-    let reply = send(&admin_app, get("/admin", &cookies)).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }
 
 #[tokio::test]
@@ -460,4 +486,67 @@ async fn admin_reset_link_sets_a_new_password() {
     .await
     .expect("audit");
     assert_eq!(audit, 3);
+}
+
+#[tokio::test]
+async fn admin_can_delete_a_participant_but_not_themselves() {
+    let t = test_app("203.0.113.1:5000").await;
+    let token = invite(&t.state, true).await;
+    let admin = register(&t, &token, "admin@example.nl").await;
+    let token = invite(&t.state, false).await;
+    let piet = register(&t, &token, "piet@example.nl").await;
+    let id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE email = 'piet@example.nl'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("piet");
+    let admin_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE email = 'admin@example.nl'")
+        .fetch_one(&t.state.db)
+        .await
+        .expect("admin");
+    let csrf = csrf_value(admin.split("; ").next().expect("csrf")).to_owned();
+    let form = format!("csrf={csrf}");
+
+    let reply = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{admin_id}/verwijderen"),
+            &admin,
+            &form,
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+
+    let reply = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{id}/verwijderen"),
+            &admin,
+            &form,
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert!(reply.body.contains("is verwijderd"), "{}", reply.body);
+    assert!(!reply.body.contains("piet@example.nl"));
+    // Their session is gone too.
+    let page = send(&t.app, get("/team", &piet)).await;
+    assert_ne!(page.status, StatusCode::OK);
+    let audit: String =
+        sqlx::query_scalar("SELECT details FROM audit_log WHERE action = 'user_deleted'")
+            .fetch_one(&t.state.db)
+            .await
+            .expect("audit");
+    assert!(audit.contains("piet@example.nl"));
+
+    let reply = send(
+        &t.app,
+        post(
+            &format!("/admin/deelnemers/{id}/verwijderen"),
+            &admin,
+            &form,
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
 }

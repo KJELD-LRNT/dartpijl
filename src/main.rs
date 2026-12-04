@@ -306,7 +306,12 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Serve => {
             let bind = config.bind;
-            let admin_bind = config.admin_bind;
+            for name in config.obsolete_settings() {
+                tracing::warn!(
+                    setting = name,
+                    "setting is no longer used: /admin is served on the public address to admins; remove it from the config"
+                );
+            }
             let state = AppState::new(pool, config);
             dartpijl::tasks::spawn(state.clone());
             let app = dartpijl::router(state);
@@ -315,31 +320,12 @@ async fn main() -> anyhow::Result<()> {
                 .await
                 .with_context(|| format!("cannot bind {bind}"))?;
             tracing::info!(%bind, "Dartpijl is listening");
-            let public = axum::serve(
+            axum::serve(
                 listener,
-                app.clone()
-                    .into_make_service_with_connect_info::<SocketAddr>(),
+                app.into_make_service_with_connect_info::<SocketAddr>(),
             )
-            .with_graceful_shutdown(shutdown_signal());
-
-            match admin_bind {
-                None => public.await?,
-                Some(admin_bind) => {
-                    let listener = tokio::net::TcpListener::bind(admin_bind)
-                        .await
-                        .with_context(|| format!("cannot bind admin listener {admin_bind}"))?;
-                    tracing::info!(%admin_bind, "admin listener (for tailscale serve)");
-                    let admin_app = app.layer(axum::Extension(dartpijl::net::AdminListener));
-                    let admin = axum::serve(
-                        listener,
-                        admin_app.into_make_service_with_connect_info::<SocketAddr>(),
-                    )
-                    .with_graceful_shutdown(shutdown_signal());
-                    let (a, b) = tokio::join!(async { public.await }, async { admin.await });
-                    a?;
-                    b?;
-                }
-            }
+            .with_graceful_shutdown(shutdown_signal())
+            .await?;
         }
     }
     Ok(())
