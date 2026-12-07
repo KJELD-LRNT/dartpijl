@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT start_at AS \"start_at!\" FROM matches\n                   WHERE tournament_id = ? AND external_id IS NOT NULL\n                     AND start_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "start_at!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "start_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c2e18a2fa3a0cd43143052fb4ba31fe3480f54cbaa94bed3f499ff15a3e1edc2"
+}

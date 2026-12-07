@@ -253,6 +253,16 @@ pub fn decide(
 }
 
 /// The UTC dates of these start times, oldest first, each once.
+/// The UTC dates from `first` to `last` (inclusive), at most `max` of them.
+pub fn days_between(first: i64, last: i64, max: usize) -> Vec<String> {
+    let midnight = |t: i64| t - t.rem_euclid(86_400);
+    let starts: Vec<i64> = (midnight(first)..=midnight(last))
+        .step_by(86_400)
+        .take(max)
+        .collect();
+    overdue_days(&starts)
+}
+
 pub fn overdue_days(starts: &[i64]) -> Vec<String> {
     let mut days: Vec<String> = starts
         .iter()
@@ -516,11 +526,55 @@ pub async fn run_once<S: Source>(
             days.push((day, false));
         }
     }
+    // With the order-of-play days (every four hours, or "Nu bijwerken"):
+    // also the days of drawn matches that are not linked yet, so the whole
+    // draw links before the tournament instead of two days at a time.
+    if days.iter().any(|(_, ahead)| *ahead) {
+        let unlinked = sqlx::query!(
+            r#"SELECT COUNT(*) AS "count!: i64", MAX(start_at) AS "last: i64" FROM matches
+               WHERE tournament_id = ? AND status != 'finished' AND external_id IS NULL
+                 AND player1_id IS NOT NULL AND player2_id IS NOT NULL"#,
+            t.id
+        )
+        .fetch_one(db)
+        .await?;
+        if unlinked.count > 0 {
+            // Matches without a start time can be on any day, so take every
+            // day from the start of the tournament (or three days ago),
+            // except days that already have a linked match.
+            let linked: Vec<i64> = sqlx::query_scalar!(
+                r#"SELECT start_at AS "start_at!" FROM matches
+                   WHERE tournament_id = ? AND external_id IS NOT NULL
+                     AND start_at IS NOT NULL"#,
+                t.id
+            )
+            .fetch_all(db)
+            .await?;
+            let done = overdue_days(&linked);
+            let first = t.start_at.max(from);
+            let last = unlinked.last.unwrap_or(first).max(first);
+            for day in days_between(first, last, MAX_UNLINKED_DAYS) {
+                if !done.contains(&day) && !days.iter().any(|(d, _)| *d == day) {
+                    days.push((day, true));
+                }
+            }
+        }
+    }
     if days.is_empty() {
         return Ok(summary);
     }
+    // The free key allows about ten calls a minute; the rest follows on a
+    // later run.
+    days.truncate(MAX_DAYS_PER_RUN);
     sync_days(db, source, ts, &t, &days).await
 }
+
+/// At most this many days are fetched in one run.
+const MAX_DAYS_PER_RUN: usize = 8;
+
+/// At most this many extra days for unlinked matches per run (the first
+/// round spans about nine days, with Christmas in between).
+const MAX_UNLINKED_DAYS: usize = 14;
 
 /// Sync the given days (date, counts-as-ahead). `run_once` picks the days;
 /// `dartpijl sync --date` passes one explicitly.
@@ -877,6 +931,18 @@ mod tests {
             decide(&unknown, &session, true, false, 0),
             Action::SetStart(5000)
         );
+    }
+
+    #[test]
+    fn days_between_covers_every_date_once() {
+        // 2026-12-11 19:00 to 2026-12-14 12:30 UTC.
+        let first = 1_797_102_000 - 86_400;
+        assert_eq!(
+            days_between(first, 1_797_078_600 + 2 * 86_400, 10),
+            ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"]
+        );
+        assert_eq!(days_between(first, first, 10), ["2026-12-11"]);
+        assert_eq!(days_between(first, first + 20 * 86_400, 3).len(), 3);
     }
 
     #[test]
