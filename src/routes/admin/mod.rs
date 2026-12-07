@@ -318,7 +318,7 @@ pub async fn dashboard(
         attention.push(Tile {
             label: "Automatische uitslagen",
             value: "Staan stil".to_owned(),
-            note: "DataSportsAPI weigert de sleutel. Voer uitslagen zelf in.".to_owned(),
+            note: "De bron weigert de sleutel. Voer uitslagen zelf in.".to_owned(),
             href: "/admin/sync",
             link: "bekijken",
             tone: "alarm",
@@ -359,11 +359,10 @@ pub async fn dashboard(
         note: match (state.sync.is_some(), last_run) {
             (false, _) => "Geen API-sleutel; je voert uitslagen zelf in.".to_owned(),
             (true, None) => "Nog niet gedraaid.".to_owned(),
-            (true, Some(at)) => format!(
-                "Laatst {} · {} verzoeken over",
-                format_dutch(at),
-                remaining.as_deref().unwrap_or("?")
-            ),
+            (true, Some(at)) => match remaining {
+                Some(left) => format!("Laatst {} · {left} verzoeken over", format_dutch(at)),
+                None => format!("Laatst {}", format_dutch(at)),
+            },
         },
         href: "/admin/sync",
         link: "sync",

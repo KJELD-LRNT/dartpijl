@@ -28,7 +28,8 @@ struct SyncPage<'a> {
     enabled: bool,
     interval: u64,
     last_run: String,
-    remaining: String,
+    /// Calls left, when the provider says so (TheSportsDB mostly doesn't).
+    remaining: Option<String>,
     linked: i64,
     players: i64,
     synced_results: i64,
@@ -69,9 +70,9 @@ async fn page(
         .map_or_else(|| "nog niet".to_owned(), format_dutch);
     let limit = sync::state_get(&state.db, "limit").await?;
     let remaining = match (sync::state_get(&state.db, "remaining").await?, limit) {
-        (Some(left), Some(limit)) => format!("{left} van {limit}"),
-        (Some(left), None) => left,
-        (None, _) => "onbekend".to_owned(),
+        (Some(left), Some(limit)) => Some(format!("{left} van {limit}")),
+        (Some(left), None) => Some(left),
+        (None, _) => None,
     };
     let stopped = sync::state_get(&state.db, "stopped")
         .await?

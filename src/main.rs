@@ -17,7 +17,7 @@ Commands:
   restore-test [--file <f>]  Restore a snapshot (default: the newest) into a
                              scratch copy with this binary and check it. The
                              live database is not opened.
-  sync [--date YYYY-MM-DD]   Fetch results and start times from DataSportsAPI
+  sync [--date YYYY-MM-DD]   Fetch results and start times from TheSportsDB
                              now (default: today and the coming days)
   create-user --name <n> --email <e> [--admin]
                              Create an account; the password is read from
@@ -233,12 +233,12 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Sync { date } => {
             let key = config.sync_key().context(
-                "no DataSportsAPI key: set datasportsapi_key or DARTPIJL_DATASPORTSAPI_KEY",
+                "no TheSportsDB key: set thesportsdb_key (the free key is 123) or DARTPIJL_THESPORTSDB_KEY",
             )?;
-            let source = dartpijl::sync::HttpSource::new(
-                &config.datasportsapi_url,
+            let source = dartpijl::thesportsdb::TheSportsDb::new(
+                &config.thesportsdb_url,
                 &key,
-                config.datasportsapi_league,
+                config.thesportsdb_league,
             )?;
             let ts = dartpijl::time_util::now();
             let summary = match date {
@@ -309,7 +309,7 @@ async fn main() -> anyhow::Result<()> {
             for name in config.obsolete_settings() {
                 tracing::warn!(
                     setting = name,
-                    "setting is no longer used: /admin is served on the public address to admins; remove it from the config"
+                    "setting is no longer used; remove it from the config (install.sh does this on update)"
                 );
             }
             let state = AppState::new(pool, config);

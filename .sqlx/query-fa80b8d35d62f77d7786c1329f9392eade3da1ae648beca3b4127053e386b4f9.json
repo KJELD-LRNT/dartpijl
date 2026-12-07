@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT start_at AS \"start_at!\" FROM matches\n           WHERE tournament_id = ? AND status != 'finished'\n             AND start_at IS NOT NULL AND start_at BETWEEN ? AND ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "start_at!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "matches",
+            "name": "start_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "fa80b8d35d62f77d7786c1329f9392eade3da1ae648beca3b4127053e386b4f9"
+}

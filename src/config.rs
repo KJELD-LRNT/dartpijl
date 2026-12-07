@@ -55,19 +55,28 @@ pub struct Config {
     #[serde(default = "default_backup_keep")]
     pub backup_keep: usize,
 
-    /// DataSportsAPI secret key (`sk_live_…`). With a key, results, stats
-    /// and start times are synced automatically. `DARTPIJL_DATASPORTSAPI_KEY`
-    /// in the environment takes precedence.
+    /// TheSportsDB API key; the free key is `123`. With a key, results and
+    /// start times are synced automatically. `DARTPIJL_THESPORTSDB_KEY` in
+    /// the environment takes precedence.
     #[serde(default)]
-    pub datasportsapi_key: Option<String>,
+    pub thesportsdb_key: Option<String>,
 
-    /// DataSportsAPI base URL.
-    #[serde(default = "default_datasportsapi_url")]
-    pub datasportsapi_url: String,
+    /// TheSportsDB v1 base URL (the key goes after it).
+    #[serde(default = "default_thesportsdb_url")]
+    pub thesportsdb_url: String,
 
-    /// DataSportsAPI league id of the PDC World Championship.
-    #[serde(default = "default_datasportsapi_league")]
-    pub datasportsapi_league: i64,
+    /// TheSportsDB league with the PDC events ("PDC Darts").
+    #[serde(default = "default_thesportsdb_league")]
+    pub thesportsdb_league: i64,
+
+    /// No longer used (DataSportsAPI, up to v0.1.8; its free plan became a
+    /// 3-day trial). Accepted so older config files load, with a warning.
+    #[serde(default)]
+    pub datasportsapi_key: Option<toml::Value>,
+    #[serde(default)]
+    pub datasportsapi_url: Option<toml::Value>,
+    #[serde(default)]
+    pub datasportsapi_league: Option<toml::Value>,
 
     /// Minutes between syncs of today's matches.
     #[serde(default = "default_sync_interval")]
@@ -98,12 +107,12 @@ fn default_backup_keep() -> usize {
     48
 }
 
-fn default_datasportsapi_url() -> String {
-    "https://api.datasportsapi.com".to_owned()
+fn default_thesportsdb_url() -> String {
+    "https://www.thesportsdb.com/api/v1/json".to_owned()
 }
 
-fn default_datasportsapi_league() -> i64 {
-    195_852
+fn default_thesportsdb_league() -> i64 {
+    4554
 }
 
 fn default_sync_interval() -> u64 {
@@ -124,9 +133,12 @@ impl Default for Config {
             session_days: default_session_days(),
             backup_dir: None,
             backup_keep: default_backup_keep(),
+            thesportsdb_key: None,
+            thesportsdb_url: default_thesportsdb_url(),
+            thesportsdb_league: default_thesportsdb_league(),
             datasportsapi_key: None,
-            datasportsapi_url: default_datasportsapi_url(),
-            datasportsapi_league: default_datasportsapi_league(),
+            datasportsapi_url: None,
+            datasportsapi_league: None,
             sync_interval_minutes: default_sync_interval(),
         }
     }
@@ -145,6 +157,9 @@ impl Config {
             ("admin_bind", self.admin_bind.is_some()),
             ("admin_subnets", self.admin_subnets.is_some()),
             ("admin_public", self.admin_public.is_some()),
+            ("datasportsapi_key", self.datasportsapi_key.is_some()),
+            ("datasportsapi_url", self.datasportsapi_url.is_some()),
+            ("datasportsapi_league", self.datasportsapi_league.is_some()),
         ]
         .into_iter()
         .filter_map(|(name, set)| set.then_some(name))
@@ -153,9 +168,9 @@ impl Config {
 
     /// The sync key: environment first, then the config file. Empty = off.
     pub fn sync_key(&self) -> Option<String> {
-        std::env::var("DARTPIJL_DATASPORTSAPI_KEY")
+        std::env::var("DARTPIJL_THESPORTSDB_KEY")
             .ok()
-            .or_else(|| self.datasportsapi_key.clone())
+            .or_else(|| self.thesportsdb_key.clone())
             .map(|k| k.trim().to_owned())
             .filter(|k| !k.is_empty())
     }
@@ -192,6 +207,18 @@ mod tests {
         let text = include_str!("../dartpijl.example.toml");
         let config = Config::from_toml(text).expect("example config must parse");
         assert!(!config.public_url.ends_with('/'));
+    }
+
+    #[test]
+    fn old_datasportsapi_settings_still_load() {
+        let config =
+            Config::from_toml("datasportsapi_key = \"sk_live_x\"\ndatasportsapi_league = 195852")
+                .expect("older config files keep working");
+        assert_eq!(
+            config.obsolete_settings(),
+            ["datasportsapi_key", "datasportsapi_league"]
+        );
+        assert_eq!(config.thesportsdb_league, 4554);
     }
 
     #[test]

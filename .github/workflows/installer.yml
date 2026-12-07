@@ -58,7 +58,7 @@ jobs:
       DARTPIJL_ADMIN_EMAIL: admin@example.test
       DARTPIJL_ADMIN_NAME: CI Beheerder
       DARTPIJL_PASSWORD: ci-wachtwoord-123
-      DARTPIJL_DATASPORTSAPI_KEY: sk_live_ci_placeholder_key
+      DARTPIJL_THESPORTSDB_KEY: "123"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -74,7 +74,7 @@ jobs:
           grep -q '^public_url = "https://poule.example.test"' /etc/dartpijl/dartpijl.toml
           grep -q '^trusted_proxies = \["127.0.0.1/32"\]' /etc/dartpijl/dartpijl.toml
           test "$(stat -c '%U:%G %a' /etc/dartpijl/dartpijl.toml)" = "root:dartpijl 640"
-          grep -q '^datasportsapi_key = "sk_live_ci_placeholder_key"' /etc/dartpijl/dartpijl.toml
+          grep -q '^thesportsdb_key = "123"' /etc/dartpijl/dartpijl.toml
           test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT name || ',' || email || ',' || is_admin FROM users")" = "CI Beheerder,admin@example.test,1"
           test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT COUNT(*) FROM invites")" = 0
       - name: It serves, and /admin asks for a login
@@ -100,6 +100,22 @@ jobs:
           DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
           grep -q "Hersteltest geslaagd" /tmp/out
           test -x /usr/local/bin/dartpijl.vorige
+      - name: An update removes old settings, keeps a copy and asks for the new key
+        run: |
+          # As v0.1.8 left it: a DataSportsAPI key and the old admin listener.
+          sed -i '/^thesportsdb_key = /d' /etc/dartpijl/dartpijl.toml
+          printf '\n# Automatic results (DataSportsAPI)\ndatasportsapi_key = "sk_live_old"\nadmin_bind = "127.0.0.1:8081"\n' >> /etc/dartpijl/dartpijl.toml
+          # reinstall, update, results on, Enter for the free key, use it unchecked if offline
+          printf 'j\nj\nj\n\nj\n' > /tmp/answers
+          DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
+          grep -q "Oude instellingen opgeruimd" /tmp/out
+          ! grep -qE '^(datasportsapi_key|admin_bind) = ' /etc/dartpijl/dartpijl.toml
+          grep -q '^datasportsapi_key = "sk_live_old"' /etc/dartpijl/dartpijl.toml.vorige
+          grep -q '^thesportsdb_key = "123"' /etc/dartpijl/dartpijl.toml
+          test "$(stat -c '%U:%G %a' /etc/dartpijl/dartpijl.toml)" = "root:dartpijl 640"
+          test "$(stat -c '%U:%G %a' /etc/dartpijl/dartpijl.toml.vorige)" = "root:dartpijl 640"
+          # The participants are still there.
+          test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT COUNT(*) FROM users")" = 1
       - name: Uninstall asks twice and keeps data
         run: |
           bash install.sh --uninstall --yes && exit 1 || true
@@ -121,16 +137,16 @@ jobs:
           path: dist
       - name: Every question answered from a file
         run: |
-          # timezone, access, ports, public URL, empty API key, admin name and
+          # timezone, access, ports, public URL, no automatic results, admin name and
           # e-mail, a too short password, two that differ, a good one.
-          printf '%s\n' j A 8080 https://poule.example.test "" "Kjeld" kjeld@example.test \
+          printf '%s\n' j A 8080 https://poule.example.test n "Kjeld" kjeld@example.test \
             kort kort geheim-wachtwoord-1 anders-wachtwoord-2 geheim-wachtwoord-1 geheim-wachtwoord-1 > /tmp/answers
           DARTPIJL_TTY=/tmp/answers bash install.sh --archive dist/*.tar.gz 2>&1 | tee /tmp/out
           grep -q "minimaal 10 tekens" /tmp/out
           grep -q "komen niet overeen" /tmp/out
           grep -q "Beheerder kjeld@example.test aangemaakt" /tmp/out
           grep -q "Automatische uitslagen: uit" /tmp/out
-          ! grep -q '^datasportsapi_key = ' /etc/dartpijl/dartpijl.toml
+          ! grep -q '^thesportsdb_key = ' /etc/dartpijl/dartpijl.toml
           test "$(sqlite3 /var/lib/dartpijl/dartpijl.db "SELECT email || ',' || is_admin FROM users")" = "kjeld@example.test,1"
           # The password never shows up in the log.
           ! grep -q geheim-wachtwoord-1 /var/log/dartpijl-install.log

@@ -26,6 +26,7 @@ pub mod state;
 pub mod sync;
 pub mod tasks;
 pub mod team;
+pub mod thesportsdb;
 pub mod time_util;
 pub mod tournament;
 pub mod users;

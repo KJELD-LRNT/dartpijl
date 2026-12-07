@@ -28,8 +28,8 @@ impl Source for Fake {
         }
         Ok(self.days.get(day).cloned().unwrap_or_default())
     }
-    async fn statistics(&self, id: i64) -> Result<ApiStats, SyncError> {
-        Ok(self.stats.get(&id).cloned().unwrap_or_default())
+    async fn statistics(&self, id: i64) -> Result<Option<ApiStats>, SyncError> {
+        Ok(Some(self.stats.get(&id).cloned().unwrap_or_default()))
     }
     fn remaining(&self) -> Option<i64> {
         Some(90)
@@ -56,6 +56,7 @@ fn fx(
         id,
         status: status.to_owned(),
         start_at: Some(start),
+        start_is_session: false,
         round: "Round of 128".to_owned(),
         home,
         away,
@@ -323,7 +324,7 @@ async fn a_refused_key_stops_the_sync_until_a_manual_run_works() {
         .await
         .expect_err("refused");
     let message = sync::record_failure(db, &err, NOW).await.expect("log");
-    assert!(message.contains("proefabonnement"), "{message}");
+    assert!(message.contains("wil betaling"), "{message}");
     assert!(message.contains("Your free trial ended."), "{message}");
     let again = sync::run_once(db, &refusing, NOW + 1800, false)
         .await
@@ -355,4 +356,82 @@ async fn a_refused_key_stops_the_sync_until_a_manual_run_works() {
         .await
         .expect("works again");
     assert_eq!(sync::state_get(db, "stopped").await.expect("state"), None);
+}
+
+/// TheSportsDB's day text, through the real parser, into the sync.
+#[tokio::test]
+async fn thesportsdb_day_text_fills_results_and_missing_times() {
+    let s = setup().await;
+    let db = s.t.state.db.clone();
+    sqlx::query("UPDATE matches SET start_at = NULL WHERE round = 1 AND slot = 3")
+        .execute(&db)
+        .await
+        .expect("clear start");
+    let slot4_before = row(&db, 4).await.3;
+
+    let text = "Evening Session (1900 GMT)\r\nRound One x4\r\n\
+        1 Speler 1 3-1 Uitdager 1 (3-1, 3-2, 1-3, 3-0)\r\n\
+        2 Uitdager 2 v Speler 2 (3-0, 3-1, 3-2)\r\n\
+        3 Speler 3 v Uitdager 3\r\n\
+        4 Speler 4 v Uitdager 4\r\n\
+        Speler 9 2-1 Uitdager 9 (3-1, 1-3, 3-2)";
+    let mut fake = Fake::default();
+    fake.days.insert(
+        "2030-12-11".to_owned(),
+        dartpijl::thesportsdb::parse_day_text("2030-12-11", text),
+    );
+    let without_stats = NoStats(fake);
+
+    let summary = sync::run_once(&db, &without_stats, NOW, false)
+        .await
+        .expect("sync");
+    assert_eq!(summary.results, 2, "{summary:?}");
+
+    // Results, the second from the set scores and turned to our order.
+    let r1 = row(&db, 1).await;
+    assert_eq!(
+        (r1.0.as_str(), r1.1, r1.2, r1.4.as_deref()),
+        ("finished", Some(3), Some(1), Some("sync"))
+    );
+    let r2 = row(&db, 2).await;
+    assert_eq!((r2.1, r2.2), (Some(0), Some(3)));
+    // No stats at the source: none made up.
+    let c180: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(count_180), 0) FROM match_stats s JOIN matches m ON m.id = s.match_id
+         WHERE m.round = 1 AND m.slot IN (1, 2)",
+    )
+    .fetch_one(&db)
+    .await
+    .expect("stats");
+    assert_eq!(c180, 0);
+
+    // The session time fills slot 3's gap but doesn't move slot 4.
+    assert_eq!(row(&db, 3).await.3, Some(NOW - 3600), "19:00 UTC");
+    assert_eq!(row(&db, 4).await.3, slot4_before);
+
+    // 2-1 doesn't fit a best of 5: reported, not saved.
+    assert_eq!(row(&db, 9).await.0, "scheduled");
+    assert!(
+        logs(&db)
+            .await
+            .iter()
+            .any(|(_, m)| m.contains("past niet bij best of")),
+        "{:?}",
+        logs(&db).await
+    );
+}
+
+/// A provider without per-match stats, like TheSportsDB.
+struct NoStats(Fake);
+
+impl Source for NoStats {
+    async fn fixtures(&self, day: &str) -> Result<Vec<ApiFixture>, SyncError> {
+        self.0.fixtures(day).await
+    }
+    async fn statistics(&self, _id: i64) -> Result<Option<ApiStats>, SyncError> {
+        Ok(None)
+    }
+    fn remaining(&self) -> Option<i64> {
+        None
+    }
 }

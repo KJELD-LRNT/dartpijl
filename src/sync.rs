@@ -1,23 +1,21 @@
-//! Automatic results from DataSportsAPI.
+//! Automatic results, provider-neutral.
 //!
-//! Every run fetches the fixtures of a few days for the PDC World
-//! Championship league, links them to our players and matches, and then
-//! per match: updates the start time, locks predictions once a match is in
-//! progress, and saves finished results with their stats (180's, highest
-//! finish, average). A result entered by an admin is never overwritten.
+//! Every run fetches the fixtures of a few days, links them to our players
+//! and matches by name, and then per match: updates the start time, locks
+//! predictions once a match is in progress, and saves finished results with
+//! their stats when the provider has them. A result entered by an admin is
+//! never overwritten. The provider is TheSportsDB (`crate::thesportsdb`).
 //!
-//! The decisions are pure functions (tested below); the HTTP client sits
+//! The decisions are pure functions (tested below); the provider sits
 //! behind [`Source`] so tests use a fake. Messages written to `sync_log` are
 //! shown to the admin and therefore Dutch.
 
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
-use std::sync::atomic::{AtomicI64, Ordering};
 
 use serde::Deserialize;
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 
 use crate::results::{self, ResultError, ResultInput, ResultSource, StatInput};
 use crate::time_util::now;
@@ -43,6 +41,9 @@ pub struct ApiFixture {
     /// `notstarted`, `inprogress`, `finished`, `canceled`, …
     pub status: String,
     pub start_at: Option<i64>,
+    /// `start_at` is the start of the session, not of this match: only
+    /// used when we have no start time at all.
+    pub start_is_session: bool,
     pub round: String,
     pub home: ApiPlayer,
     pub away: ApiPlayer,
@@ -70,137 +71,6 @@ pub enum SyncError {
     Parse(String),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
-}
-
-// Raw JSON shapes, tolerant: only what we use, everything optional.
-#[derive(Deserialize)]
-struct RawPage {
-    #[serde(default)]
-    data: Vec<RawFixture>,
-    #[serde(default)]
-    meta: RawMeta,
-}
-
-#[derive(Deserialize, Default)]
-struct RawMeta {
-    #[serde(default, rename = "hasNextPage")]
-    has_next_page: bool,
-}
-
-#[derive(Deserialize)]
-struct RawFixture {
-    id: i64,
-    status: RawStatus,
-    #[serde(rename = "startTime")]
-    start_time: Option<String>,
-    round: Option<RawRound>,
-    home: Option<RawSide>,
-    away: Option<RawSide>,
-    #[serde(rename = "homeScore")]
-    home_score: Option<RawScore>,
-    #[serde(rename = "awayScore")]
-    away_score: Option<RawScore>,
-}
-
-#[derive(Deserialize)]
-struct RawStatus {
-    #[serde(rename = "type")]
-    kind: String,
-}
-
-#[derive(Deserialize)]
-struct RawRound {
-    name: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct RawSide {
-    id: i64,
-    name: String,
-    #[serde(default)]
-    slug: String,
-}
-
-#[derive(Deserialize)]
-struct RawScore {
-    current: Option<i64>,
-}
-
-/// Parse one page of `/v2/fixtures`. Fixtures without two players are
-/// skipped (later rounds before the draw reaches them).
-pub fn parse_fixtures(body: &str) -> Result<(Vec<ApiFixture>, bool), SyncError> {
-    let page: RawPage = serde_json::from_str(body).map_err(|e| SyncError::Parse(e.to_string()))?;
-    let fixtures = page
-        .data
-        .into_iter()
-        .filter_map(|f| {
-            let (home, away) = (f.home?, f.away?);
-            Some(ApiFixture {
-                id: f.id,
-                status: f.status.kind,
-                start_at: f
-                    .start_time
-                    .and_then(|t| OffsetDateTime::parse(&t, &Rfc3339).ok())
-                    .map(OffsetDateTime::unix_timestamp),
-                round: f.round.and_then(|r| r.name).unwrap_or_default(),
-                home: ApiPlayer {
-                    id: home.id,
-                    name: home.name,
-                    slug: home.slug,
-                },
-                away: ApiPlayer {
-                    id: away.id,
-                    name: away.name,
-                    slug: away.slug,
-                },
-                home_score: f.home_score.and_then(|s| s.current),
-                away_score: f.away_score.and_then(|s| s.current),
-            })
-        })
-        .collect();
-    Ok((fixtures, page.meta.has_next_page))
-}
-
-/// Parse `/v2/fixtures/{id}/statistics` (the "all" period).
-pub fn parse_stats(body: &str) -> Result<ApiStats, SyncError> {
-    let v: serde_json::Value =
-        serde_json::from_str(body).map_err(|e| SyncError::Parse(e.to_string()))?;
-    let periods = v["data"]["periods"].as_array().cloned().unwrap_or_default();
-    let all = periods
-        .iter()
-        .find(|p| p["period"] == "all")
-        .or_else(|| periods.first());
-    let mut stats = ApiStats::default();
-    let Some(all) = all else {
-        return Ok(stats);
-    };
-    let items = all["groups"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|g| g["items"].as_array().cloned().unwrap_or_default());
-    for item in items {
-        let value = |side: &str| item[side]["value"].as_f64();
-        match item["key"].as_str() {
-            Some("thrown180") => {
-                stats.home.count_180 = value("home").map_or(0, |v| v.round() as i64);
-                stats.away.count_180 = value("away").map_or(0, |v| v.round() as i64);
-            }
-            Some("highestCheckout") => {
-                // 0 means "no checkout over the match", which we store as unknown.
-                stats.home.highest_finish =
-                    value("home").map(|v| v.round() as i64).filter(|v| *v >= 2);
-                stats.away.highest_finish =
-                    value("away").map(|v| v.round() as i64).filter(|v| *v >= 2);
-            }
-            Some("threeDartAverage") => {
-                stats.home.average = value("home");
-                stats.away.average = value("away");
-            }
-            _ => {}
-        }
-    }
-    Ok(stats)
 }
 
 /// Start times shared by five or more fixtures of one day are placeholders
@@ -366,6 +236,8 @@ pub fn decide(
             }
         }
         "notstarted" => match api.start_at {
+            // A session start only fills in a missing time.
+            Some(_) if api.start_is_session && ours.start_at.is_some() => Action::Nothing,
             Some(start) if !placeholder && ours.status != "finished" => {
                 let differs = ours.start_at.is_none_or(|s| (s - start).abs() >= 60);
                 if differs {
@@ -378,6 +250,18 @@ pub fn decide(
         },
         _ => Action::Nothing,
     }
+}
+
+/// The UTC dates of these start times, oldest first, each once.
+pub fn overdue_days(starts: &[i64]) -> Vec<String> {
+    let mut days: Vec<String> = starts
+        .iter()
+        .filter_map(|t| OffsetDateTime::from_unix_timestamp(*t).ok())
+        .map(|d| format!("{:04}-{:02}-{:02}", d.year(), u8::from(d.month()), d.day()))
+        .collect();
+    days.sort();
+    days.dedup();
+    days
 }
 
 /// Which UTC days to fetch at `ts`, given when "ahead" days were last
@@ -422,120 +306,17 @@ pub trait Source: Sync {
         &self,
         day: &str,
     ) -> impl Future<Output = Result<Vec<ApiFixture>, SyncError>> + Send;
+    /// Per-match stats; `None` when the provider has none (the stats an
+    /// admin entered then stay as they are).
     fn statistics(
         &self,
         fixture_id: i64,
-    ) -> impl Future<Output = Result<ApiStats, SyncError>> + Send;
+    ) -> impl Future<Output = Result<Option<ApiStats>, SyncError>> + Send;
     /// Calls left today, if the provider said so.
     fn remaining(&self) -> Option<i64>;
     /// The quota those calls come out of, if the provider said so.
     fn limit(&self) -> Option<i64> {
         None
-    }
-}
-
-pub struct HttpSource {
-    client: reqwest::Client,
-    base: String,
-    key: String,
-    league: i64,
-    remaining: AtomicI64,
-    limit: AtomicI64,
-}
-
-impl HttpSource {
-    pub fn new(base: &str, key: &str, league: i64) -> Result<Self, SyncError> {
-        let client = reqwest::Client::builder()
-            .user_agent(concat!("dartpijl/", env!("CARGO_PKG_VERSION")))
-            .timeout(std::time::Duration::from_secs(20))
-            .build()
-            .map_err(|e| SyncError::Http(e.to_string()))?;
-        Ok(Self {
-            client,
-            base: base.trim_end_matches('/').to_owned(),
-            key: key.to_owned(),
-            league,
-            remaining: AtomicI64::new(-1),
-            limit: AtomicI64::new(-1),
-        })
-    }
-
-    async fn get(&self, path: &str) -> Result<String, SyncError> {
-        let response = self
-            .client
-            .get(format!("{}{path}", self.base))
-            .bearer_auth(&self.key)
-            .send()
-            .await
-            .map_err(|e| SyncError::Http(e.to_string()))?;
-        let header = |name: &str| {
-            response
-                .headers()
-                .get(name)
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.parse::<i64>().ok())
-        };
-        if let Some(left) = header("ratelimit-remaining") {
-            self.remaining.store(left, Ordering::Relaxed);
-        }
-        if let Some(limit) = header("ratelimit-limit") {
-            self.limit.store(limit, Ordering::Relaxed);
-        }
-        let status = response.status();
-        if status.as_u16() == 429 {
-            return Err(SyncError::RateLimited);
-        }
-        let body = response
-            .text()
-            .await
-            .map_err(|e| SyncError::Http(e.to_string()))?;
-        if (401..=403).contains(&status.as_u16()) {
-            return Err(SyncError::Refused {
-                status: status.as_u16(),
-                message: provider_message(&body),
-            });
-        }
-        if !status.is_success() {
-            let snippet: String = body.chars().take(200).collect();
-            return Err(SyncError::Http(format!("{status}: {snippet}")));
-        }
-        Ok(body)
-    }
-}
-
-impl Source for HttpSource {
-    async fn fixtures(&self, day: &str) -> Result<Vec<ApiFixture>, SyncError> {
-        let mut all = Vec::new();
-        for page in 0..5 {
-            let body = self
-                .get(&format!(
-                    "/v2/fixtures?league={}&date={day}&page={page}",
-                    self.league
-                ))
-                .await?;
-            let (fixtures, more) = parse_fixtures(&body)?;
-            all.extend(fixtures);
-            if !more {
-                break;
-            }
-        }
-        Ok(all)
-    }
-
-    async fn statistics(&self, fixture_id: i64) -> Result<ApiStats, SyncError> {
-        parse_stats(
-            &self
-                .get(&format!("/v2/fixtures/{fixture_id}/statistics"))
-                .await?,
-        )
-    }
-
-    fn remaining(&self) -> Option<i64> {
-        Some(self.remaining.load(Ordering::Relaxed)).filter(|v| *v >= 0)
-    }
-
-    fn limit(&self) -> Option<i64> {
-        Some(self.limit.load(Ordering::Relaxed)).filter(|v| *v >= 0)
     }
 }
 
@@ -585,11 +366,9 @@ pub async fn record_failure(
 /// What the admin reads when the provider refuses the key (Dutch).
 pub fn refused_message(status: u16, message: &str) -> String {
     let what = match status {
-        402 => {
-            "DataSportsAPI wil betaling: het gratis proefabonnement is afgelopen of het abonnement is niet betaald."
-        }
-        401 => "DataSportsAPI kent de sleutel niet (meer). Controleer datasportsapi_key.",
-        _ => "DataSportsAPI weigert de sleutel.",
+        402 => "De bron wil betaling: het abonnement is afgelopen of niet betaald.",
+        401 => "De bron kent de sleutel niet (meer). Controleer thesportsdb_key.",
+        _ => "De bron weigert de sleutel. Controleer thesportsdb_key.",
     };
     format!(
         "{what} De automatische uitslagen staan stil; voer de uitslagen zelf in onder Uitslagen. \
@@ -718,7 +497,25 @@ pub async fn run_once<S: Source>(
     let last_ahead = state_get(db, "last_ahead")
         .await?
         .and_then(|v| v.parse::<i64>().ok());
-    let days = days_to_fetch(ts, last_ahead, under_way, force);
+    let mut days = days_to_fetch(ts, last_ahead, under_way, force);
+    // Results are sometimes typed in the next morning: fetch again the days
+    // of matches that started (up to three days ago) without a result yet.
+    let from = ts - 3 * 24 * 3600;
+    let overdue: Vec<i64> = sqlx::query_scalar!(
+        r#"SELECT start_at AS "start_at!" FROM matches
+           WHERE tournament_id = ? AND status != 'finished'
+             AND start_at IS NOT NULL AND start_at BETWEEN ? AND ?"#,
+        t.id,
+        from,
+        ts
+    )
+    .fetch_all(db)
+    .await?;
+    for day in overdue_days(&overdue) {
+        if !days.iter().any(|(d, _)| *d == day) {
+            days.push((day, false));
+        }
+    }
     if days.is_empty() {
         return Ok(summary);
     }
@@ -759,7 +556,7 @@ pub async fn sync_days<S: Source>(
                 log(
                     db,
                     "warn",
-                    "Limiet van DataSportsAPI bereikt; de sync pauzeert even.",
+                    "Limiet van de bron bereikt; de sync pauzeert even.",
                 )
                 .await?;
                 break;
@@ -850,7 +647,10 @@ pub async fn sync_days<S: Source>(
             .execute(db)
             .await?;
 
-            let placeholder = f.start_at.is_some_and(|s| placeholders.contains(&s));
+            // Session starts are shared on purpose; only real per-match times
+            // can be a provider's placeholder.
+            let placeholder =
+                !f.start_is_session && f.start_at.is_some_and(|s| placeholders.contains(&s));
             match decide(&m, f, m.player1_id == home, placeholder, ts) {
                 Action::Nothing => {}
                 Action::SetStart(start) => {
@@ -866,7 +666,8 @@ pub async fn sync_days<S: Source>(
                 }
                 Action::SaveResult { sets1, sets2 } => {
                     let stats = match source.statistics(f.id).await {
-                        Ok(s) => s,
+                        Ok(Some(s)) => Some(s),
+                        Ok(None) => None,
                         Err(SyncError::RateLimited) => {
                             pause(db, ts).await?;
                             break;
@@ -877,32 +678,50 @@ pub async fn sync_days<S: Source>(
                             continue;
                         }
                     };
-                    let (stats1, stats2) = if m.player1_id == home {
-                        (stats.home, stats.away)
-                    } else {
-                        (stats.away, stats.home)
-                    };
-                    // Keep a nine-darter an admin may have ticked.
-                    let nine: Vec<(i64, bool)> = sqlx::query!(
-                        "SELECT player_id, nine_darter FROM match_stats WHERE match_id = ?",
+                    // What is stored now: kept when the provider has no
+                    // stats, and a ticked nine-darter is always kept.
+                    let existing: Vec<(i64, StatInput)> = sqlx::query!(
+                        "SELECT player_id, count_180, highest_finish, average, nine_darter
+                         FROM match_stats WHERE match_id = ?",
                         m.id
                     )
                     .fetch_all(db)
                     .await?
                     .into_iter()
-                    .map(|r| (r.player_id, r.nine_darter))
+                    .map(|r| {
+                        (
+                            r.player_id,
+                            StatInput {
+                                count_180: r.count_180,
+                                highest_finish: r.highest_finish,
+                                average: r.average,
+                                nine_darter: r.nine_darter,
+                            },
+                        )
+                    })
                     .collect();
-                    let ticked = |p: i64| nine.iter().any(|(id, n)| *id == p && *n);
+                    let stored = |p: i64| {
+                        existing
+                            .iter()
+                            .find(|(id, _)| *id == p)
+                            .map(|(_, s)| s.clone())
+                            .unwrap_or_default()
+                    };
+                    let (stats1, stats2) = match stats {
+                        Some(s) if m.player1_id == home => (sanitize(s.home), sanitize(s.away)),
+                        Some(s) => (sanitize(s.away), sanitize(s.home)),
+                        None => (stored(m.player1_id), stored(m.player2_id)),
+                    };
                     let input = ResultInput {
                         sets1,
                         sets2,
                         stats1: StatInput {
-                            nine_darter: ticked(m.player1_id),
-                            ..sanitize(stats1)
+                            nine_darter: stored(m.player1_id).nine_darter,
+                            ..stats1
                         },
                         stats2: StatInput {
-                            nine_darter: ticked(m.player2_id),
-                            ..sanitize(stats2)
+                            nine_darter: stored(m.player2_id).nine_darter,
+                            ..stats2
                         },
                     };
                     match results::save(db, t.id, ResultSource::Sync, m.id, &input).await {
@@ -1002,9 +821,9 @@ mod tests {
     #[test]
     fn refused_message_is_dutch_and_keeps_the_reason() {
         let m = refused_message(402, "Your free trial ended.");
-        assert!(m.starts_with("DataSportsAPI wil betaling"), "{m}");
+        assert!(m.starts_with("De bron wil betaling"), "{m}");
         assert!(m.ends_with("Your free trial ended."), "{m}");
-        assert!(refused_message(401, "x").contains("datasportsapi_key"));
+        assert!(refused_message(401, "x").contains("thesportsdb_key"));
     }
 
     fn api(id: i64, name: &str, slug: &str) -> ApiPlayer {
@@ -1020,6 +839,7 @@ mod tests {
             id: 99,
             status: status.into(),
             start_at: start,
+            start_is_session: false,
             round: "Round of 128".into(),
             home: api(1, "Luke Littler", "littler-luke"),
             away: api(2, "Christian Kist", "kist-christian"),
@@ -1043,41 +863,32 @@ mod tests {
     }
 
     #[test]
-    fn parses_real_fixture_json() {
-        let body = r#"{"data":[{"id":1726634,"sport":"darts","status":{"type":"notstarted","code":0},
-            "startTime":"2026-12-11T19:00:00.000Z","round":{"number":64,"name":"Round of 128"},
-            "home":{"id":204981,"name":"Andrew Gilding","slug":"gilding-andrew"},
-            "away":{"id":1726697,"name":"Lok Yin Lee","slug":"lee-lok-yin"},
-            "homeScore":{"current":null,"periods":{}},"awayScore":{"current":null}},
-            {"id":5,"status":{"type":"notstarted"},"startTime":null,"home":null,"away":null}],
-            "meta":{"date":"2026-12-11","league":195852,"page":0,"count":2,"hasNextPage":false}}"#;
-        let (fixtures, more) = parse_fixtures(body).expect("parse");
-        assert!(!more);
-        assert_eq!(fixtures.len(), 1, "fixtures without players are skipped");
-        let f = &fixtures[0];
-        assert_eq!(f.start_at, Some(1_797_015_600));
+    fn a_session_start_only_fills_a_missing_time() {
+        let session = ApiFixture {
+            start_is_session: true,
+            ..fixture("notstarted", (0, 0), Some(5000))
+        };
+        assert_eq!(decide(&ours(), &session, true, false, 0), Action::Nothing);
+        let unknown = OurMatch {
+            start_at: None,
+            ..ours()
+        };
         assert_eq!(
-            (f.home.name.as_str(), f.away.slug.as_str()),
-            ("Andrew Gilding", "lee-lok-yin")
+            decide(&unknown, &session, true, false, 0),
+            Action::SetStart(5000)
         );
-        assert_eq!(f.home_score, None);
     }
 
     #[test]
-    fn parses_real_statistics_json() {
-        let body = r#"{"data":{"periods":[{"period":"all","groups":[{"key":"attack","items":[
-            {"key":"threeDartAverage","home":{"value":75.99},"away":{"value":75.79}},
-            {"key":"thrown180","home":{"value":1},"away":{"value":0}},
-            {"key":"highestCheckout","home":{"value":76},"away":{"value":0}}]}]}]}}"#;
-        let s = parse_stats(body).expect("parse");
-        assert_eq!(s.home.count_180, 1);
-        assert_eq!(s.away.count_180, 0);
-        assert_eq!(s.home.highest_finish, Some(76));
-        assert_eq!(s.away.highest_finish, None, "0 means no checkout");
-        assert_eq!(s.home.average, Some(75.99));
+    fn overdue_days_are_utc_dates_once() {
+        // 2026-12-11 19:00, 21:00 and 2026-12-12 12:30 UTC.
         assert_eq!(
-            parse_stats(r#"{"data":{"periods":[]}}"#).expect("empty"),
-            ApiStats::default()
+            overdue_days(&[
+                1_797_102_000 - 86_400 + 7200,
+                1_797_102_000 - 86_400,
+                1_797_078_600
+            ]),
+            ["2026-12-11", "2026-12-12"]
         );
     }
 

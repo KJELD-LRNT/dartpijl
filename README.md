@@ -94,9 +94,9 @@ The 2026/27 edition runs from 11 December 2026 to 3 January 2027 (128 players,
 <td valign="top">
 
 ### ⚡ Automatic results
-- Start times, results, 180s, highest checkout and averages from
-  [DataSportsAPI](https://datasportsapi.com) (free key, 100 requests a day)
-- Every 20 minutes, within the free quota
+- Start times and results from
+  [TheSportsDB](https://www.thesportsdb.com) (free key `123`)
+- Every 20 minutes; 180s, highest checkout and averages you enter yourself
 - A result you enter yourself always wins and is never overwritten
 - Works without a key too: the admin enters results in a phone-friendly form
 
@@ -195,7 +195,7 @@ The installer:
 - checks the system
 - lets you pick a release, verified by checksum
 - asks how Dartpijl is reached (Pangolin/Newt on the same machine, or a reverse proxy elsewhere)
-- asks for the DataSportsAPI key (optional, hidden input)
+- asks for the TheSportsDB key (Enter = the free key; on an update it removes old settings)
 - creates the first admin
 
 Run it again to update, also in the middle of the tournament. It makes a
@@ -228,7 +228,7 @@ read along and contribute.
 | **Backend** | Rust, [Axum](https://github.com/tokio-rs/axum), Tokio |
 | **Database** | SQLite (WAL) via [sqlx](https://github.com/launchbadge/sqlx), with compile-time checked queries and embedded migrations |
 | **Frontend** | [Askama](https://github.com/askama-rs/askama) templates, plain CSS and one small script, all embedded in the binary; no JavaScript build |
-| **Results** | [DataSportsAPI](https://datasportsapi.com) behind a trait, with pure sync decisions |
+| **Results** | [TheSportsDB](https://www.thesportsdb.com) behind a trait, with pure sync decisions |
 | **Scoring** | pure functions with a unit test per rule, plus a dress rehearsal that checks the engine against independent SQL |
 | **Tests** | 100+ unit and integration tests; CI runs fmt, clippy, tests, three dress rehearsals and `cargo audit` |
 
@@ -268,7 +268,7 @@ Bug reports, ideas and pull requests are welcome. Read
 This project follows a [code of conduct](CODE_OF_CONDUCT.md).
 
 Dartpijl is not affiliated with the PDC. Player names and results come from the
-draw you import and from DataSportsAPI.
+draw you import and from TheSportsDB.
 
 ## License
 
