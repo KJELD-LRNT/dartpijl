@@ -57,7 +57,9 @@ plan (in Dutch) is in `docs/opzet.md`.
   decisions (`decide`, `match_player`, `placeholder_times`, `days_to_fetch`)
   with tests; the provider behind the `Source` trait (tests use a fake).
   Never overwrite a result with `result_source = 'admin'`. `sync_log` messages
-  are shown to the admin, so they are Dutch. Mind the free quota (100/day).
+  are shown to the admin, so they are Dutch; a repeated message only moves
+  the newest line's time. HTTP 401/402/403 (`SyncError::Refused`, e.g. the trial
+  ended) sets `sync_state.stopped`: automatic runs skip until a manual run works.
 - `src/insights.rs`: upsets, most-picked players and the per-participant
   points breakdown (reuses the scoring functions).
 - Visibility: other people's teams, bonus answers and `/spelers` only after the

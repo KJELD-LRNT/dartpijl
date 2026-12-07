@@ -97,11 +97,13 @@ pub async fn run_sync(state: &AppState, force: bool) -> String {
         }
         Err(err) => {
             tracing::error!(error = %err, "sync failed");
-            let message = format!("Synchroniseren mislukt: {err}");
-            if let Err(e) = sync::log(&state.db, "error", &message).await {
-                tracing::error!(error = %e, "could not write sync log");
+            match sync::record_failure(&state.db, &err, now()).await {
+                Ok(message) => message,
+                Err(e) => {
+                    tracing::error!(error = %e, "could not write sync log");
+                    format!("Synchroniseren mislukt: {err}")
+                }
             }
-            message
         }
     }
 }

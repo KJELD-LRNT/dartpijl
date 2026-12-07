@@ -60,6 +60,10 @@ pub struct ApiStats {
 pub enum SyncError {
     #[error("rate limited")]
     RateLimited,
+    /// The provider refuses the key itself (trial over, unpaid, wrong key).
+    /// Retrying won't help until the admin acts.
+    #[error("refused ({status}): {message}")]
+    Refused { status: u16, message: String },
     #[error("http {0}")]
     Http(String),
     #[error("unexpected response: {0}")]
@@ -424,6 +428,10 @@ pub trait Source: Sync {
     ) -> impl Future<Output = Result<ApiStats, SyncError>> + Send;
     /// Calls left today, if the provider said so.
     fn remaining(&self) -> Option<i64>;
+    /// The quota those calls come out of, if the provider said so.
+    fn limit(&self) -> Option<i64> {
+        None
+    }
 }
 
 pub struct HttpSource {
@@ -432,6 +440,7 @@ pub struct HttpSource {
     key: String,
     league: i64,
     remaining: AtomicI64,
+    limit: AtomicI64,
 }
 
 impl HttpSource {
@@ -447,6 +456,7 @@ impl HttpSource {
             key: key.to_owned(),
             league,
             remaining: AtomicI64::new(-1),
+            limit: AtomicI64::new(-1),
         })
     }
 
@@ -458,13 +468,18 @@ impl HttpSource {
             .send()
             .await
             .map_err(|e| SyncError::Http(e.to_string()))?;
-        if let Some(left) = response
-            .headers()
-            .get("ratelimit-remaining")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.parse::<i64>().ok())
-        {
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.parse::<i64>().ok())
+        };
+        if let Some(left) = header("ratelimit-remaining") {
             self.remaining.store(left, Ordering::Relaxed);
+        }
+        if let Some(limit) = header("ratelimit-limit") {
+            self.limit.store(limit, Ordering::Relaxed);
         }
         let status = response.status();
         if status.as_u16() == 429 {
@@ -474,6 +489,12 @@ impl HttpSource {
             .text()
             .await
             .map_err(|e| SyncError::Http(e.to_string()))?;
+        if (401..=403).contains(&status.as_u16()) {
+            return Err(SyncError::Refused {
+                status: status.as_u16(),
+                message: provider_message(&body),
+            });
+        }
         if !status.is_success() {
             let snippet: String = body.chars().take(200).collect();
             return Err(SyncError::Http(format!("{status}: {snippet}")));
@@ -512,6 +533,69 @@ impl Source for HttpSource {
     fn remaining(&self) -> Option<i64> {
         Some(self.remaining.load(Ordering::Relaxed)).filter(|v| *v >= 0)
     }
+
+    fn limit(&self) -> Option<i64> {
+        Some(self.limit.load(Ordering::Relaxed)).filter(|v| *v >= 0)
+    }
+}
+
+/// The provider's own explanation from an error body
+/// (`{"error": {"code": …, "message": …}}`), else the start of the body.
+pub fn provider_message(body: &str) -> String {
+    #[derive(Deserialize)]
+    struct Body {
+        error: Inner,
+    }
+    #[derive(Deserialize)]
+    struct Inner {
+        #[serde(default)]
+        code: Option<String>,
+        #[serde(default)]
+        message: Option<String>,
+    }
+    match serde_json::from_str::<Body>(body) {
+        Ok(Body {
+            error: Inner { code, message },
+        }) => {
+            let text = message.or(code).unwrap_or_default();
+            text.chars().take(300).collect()
+        }
+        Err(_) => body.chars().take(200).collect(),
+    }
+}
+
+/// Log a failed run for the admin and return the Dutch message. A refused
+/// key also stops the automatic runs until a manual run succeeds.
+pub async fn record_failure(
+    db: &SqlitePool,
+    err: &SyncError,
+    ts: i64,
+) -> Result<String, sqlx::Error> {
+    let message = match err {
+        SyncError::Refused { status, message } => {
+            state_set(db, "stopped", &ts.to_string()).await?;
+            refused_message(*status, message)
+        }
+        other => format!("Synchroniseren mislukt: {other}"),
+    };
+    log(db, "error", &message).await?;
+    Ok(message)
+}
+
+/// What the admin reads when the provider refuses the key (Dutch).
+pub fn refused_message(status: u16, message: &str) -> String {
+    let what = match status {
+        402 => {
+            "DataSportsAPI wil betaling: het gratis proefabonnement is afgelopen of het abonnement is niet betaald."
+        }
+        401 => "DataSportsAPI kent de sleutel niet (meer). Controleer datasportsapi_key.",
+        _ => "DataSportsAPI weigert de sleutel.",
+    };
+    format!(
+        "{what} De automatische uitslagen staan stil; voer de uitslagen zelf in onder Uitslagen. \
+         Is het opgelost (ander abonnement of nieuwe sleutel), klik dan op Nu bijwerken. \
+         Melding van de bron: {message}"
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -536,8 +620,29 @@ pub async fn state_set(db: &SqlitePool, key: &str, value: &str) -> Result<(), sq
     Ok(())
 }
 
+pub async fn state_delete(db: &SqlitePool, key: &str) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM sync_state WHERE key = ?", key)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Add a message to the admin's sync log. The same message as the newest
+/// one only moves that one's time, so a repeating failure is one line.
 pub async fn log(db: &SqlitePool, level: &str, message: &str) -> Result<(), sqlx::Error> {
     let ts = now();
+    let repeated = sqlx::query!(
+        "UPDATE sync_log SET created_at = ?
+         WHERE id = (SELECT MAX(id) FROM sync_log) AND level = ? AND message = ?",
+        ts,
+        level,
+        message
+    )
+    .execute(db)
+    .await?;
+    if repeated.rows_affected() > 0 {
+        return Ok(());
+    }
     sqlx::query!(
         "INSERT INTO sync_log (created_at, level, message) VALUES (?, ?, ?)",
         ts,
@@ -594,6 +699,10 @@ pub async fn run_once<S: Source>(
     .fetch_one(db)
     .await?;
     if unfinished == 0 {
+        return Ok(summary);
+    }
+    // Refused by the provider: wait for the admin's "Nu bijwerken".
+    if !force && state_get(db, "stopped").await?.is_some() {
         return Ok(summary);
     }
     if let Some(paused) = state_get(db, "paused_until")
@@ -844,6 +953,10 @@ pub async fn sync_days<S: Source>(
     if let Some(left) = source.remaining() {
         state_set(db, "remaining", &left.to_string()).await?;
     }
+    if let Some(limit) = source.limit() {
+        state_set(db, "limit", &limit.to_string()).await?;
+    }
+    state_delete(db, "stopped").await?;
     Ok(summary)
 }
 
@@ -876,6 +989,23 @@ async fn pause(db: &SqlitePool, ts: i64) -> Result<(), sqlx::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn provider_message_reads_the_error_body() {
+        let body = r#"{"error":{"upgradeUrl":"https://example.test/pricing","code":"free_trial_ended","message":"Your free trial ended."}}"#;
+        assert_eq!(provider_message(body), "Your free trial ended.");
+        let code_only = r#"{"error":{"code":"invalid_key"}}"#;
+        assert_eq!(provider_message(code_only), "invalid_key");
+        assert_eq!(provider_message("Bad Gateway"), "Bad Gateway");
+    }
+
+    #[test]
+    fn refused_message_is_dutch_and_keeps_the_reason() {
+        let m = refused_message(402, "Your free trial ended.");
+        assert!(m.starts_with("DataSportsAPI wil betaling"), "{m}");
+        assert!(m.ends_with("Your free trial ended."), "{m}");
+        assert!(refused_message(401, "x").contains("datasportsapi_key"));
+    }
 
     fn api(id: i64, name: &str, slug: &str) -> ApiPlayer {
         ApiPlayer {

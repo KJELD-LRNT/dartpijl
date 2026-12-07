@@ -8,11 +8,12 @@
   {% else %}
   <p><span class="badge closed">uit</span> Er is geen DataSportsAPI-sleutel ingesteld. Zet <code>datasportsapi_key</code> in <code>/etc/dartpijl/dartpijl.toml</code> en herstart de service, of voer de uitslagen zelf in.</p>
   {% endif %}
+  {% if let Some(since) = stopped %}<p class="error" role="alert"><strong>Staat stil sinds {{ since }}:</strong> DataSportsAPI weigert de sleutel (zie de melding hieronder). Dartpijl probeert het niet meer vanzelf, zodat je log niet volloopt. Voer de uitslagen zelf in onder <a href="/admin/uitslagen">Uitslagen</a>; na een nieuw abonnement of een nieuwe sleutel klik je op Nu bijwerken.</p>{% endif %}
   {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
   <div class="table-wrap"><table>
     <tbody>
       <tr><th>Laatste keer</th><td>{{ last_run }}</td></tr>
-      <tr><th>Verzoeken over vandaag</th><td>{{ remaining }}</td></tr>
+      <tr><th>Verzoeken over</th><td>{{ remaining }}</td></tr>
       <tr><th>Spelers gekoppeld</th><td>{{ linked }} van {{ players }}</td></tr>
       <tr><th>Uitslagen via de bron</th><td>{{ synced_results }}</td></tr>
     </tbody>

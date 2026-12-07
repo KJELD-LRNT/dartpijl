@@ -14,10 +14,18 @@ use sqlx::SqlitePool;
 struct Fake {
     days: HashMap<String, Vec<ApiFixture>>,
     stats: HashMap<i64, ApiStats>,
+    /// Answer every fixtures call with HTTP 402.
+    refuse: bool,
 }
 
 impl Source for Fake {
     async fn fixtures(&self, day: &str) -> Result<Vec<ApiFixture>, SyncError> {
+        if self.refuse {
+            return Err(SyncError::Refused {
+                status: 402,
+                message: "Your free trial ended.".to_owned(),
+            });
+        }
         Ok(self.days.get(day).cloned().unwrap_or_default())
     }
     async fn statistics(&self, id: i64) -> Result<ApiStats, SyncError> {
@@ -299,4 +307,52 @@ async fn nothing_happens_before_the_playing_window() {
         .await
         .expect("sync");
     assert!(summary.days.is_empty(), "{summary:?}");
+}
+
+#[tokio::test]
+async fn a_refused_key_stops_the_sync_until_a_manual_run_works() {
+    let s = setup().await;
+    let db = &s.t.state.db;
+    let refusing = Fake {
+        refuse: true,
+        ..Fake::default()
+    };
+
+    // The automatic run fails and stops; repeating it calls nothing.
+    let err = sync::run_once(db, &refusing, NOW, false)
+        .await
+        .expect_err("refused");
+    let message = sync::record_failure(db, &err, NOW).await.expect("log");
+    assert!(message.contains("proefabonnement"), "{message}");
+    assert!(message.contains("Your free trial ended."), "{message}");
+    let again = sync::run_once(db, &refusing, NOW + 1800, false)
+        .await
+        .expect("skipped while stopped");
+    assert!(again.days.is_empty());
+
+    // A manual run still tries; the same failure stays one line in the log.
+    let err = sync::run_once(db, &refusing, NOW + 3600, true)
+        .await
+        .expect_err("still refused");
+    sync::record_failure(db, &err, NOW + 3600)
+        .await
+        .expect("log");
+    let errors: Vec<_> = logs(db)
+        .await
+        .into_iter()
+        .filter(|(level, _)| level == "error")
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+
+    // The admin sees it on both pages.
+    let page = send(&s.t.app, get("/admin/sync", &s.admin)).await;
+    assert!(page.body.contains("Staat stil sinds"), "{}", page.body);
+    let overview = send(&s.t.app, get("/admin", &s.admin)).await;
+    assert!(overview.body.contains("Staan stil"), "{}", overview.body);
+
+    // Paid again: a manual run works and the automatic runs resume.
+    sync::run_once(db, &Fake::default(), NOW + 7200, true)
+        .await
+        .expect("works again");
+    assert_eq!(sync::state_get(db, "stopped").await.expect("state"), None);
 }

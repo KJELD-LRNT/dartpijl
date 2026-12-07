@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE sync_log SET created_at = ?\n         WHERE id = (SELECT MAX(id) FROM sync_log) AND level = ? AND message = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "cf3b0d0442142cff5fd3fb57e1bcc15841cc332e84d70ed6e27f61880581c098"
+}
