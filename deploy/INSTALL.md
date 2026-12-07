@@ -42,9 +42,10 @@ important:
      and trusts only that proxy's address.
    - The port (default `8080`) and the public URL used in invite links
      (e.g. `https://poule.example.nl`).
-4. **Automatic results:** paste your DataSportsAPI secret key (`sk_live_…`,
-   hidden while typing). The script checks it with one call and asks again
-   when it is refused; leave it empty to enter results by hand (§5b).
+4. **Automatic results:** say yes and press Enter for TheSportsDB's free key
+   (`123`), or paste your own key (hidden while typing). The script checks it
+   with one call and asks again when it is refused; say no to enter results
+   by hand (§5b).
 5. **Install:** the `dartpijl` user, folders, binary, systemd units and the config.
    An existing config is never overwritten.
 6. **First admin:** your name, e-mail and password (twice, hidden). The
@@ -214,19 +215,21 @@ proxy isn't passing `X-Forwarded-For` or `trusted_proxies` is wrong.
    link (24 hours) that you pass on yourself; using it signs the participant
    out everywhere and lifts a login lockout.
 
-## 5b. Automatic results (DataSportsAPI)
+## 5b. Automatic results (TheSportsDB)
 
-With a free [DataSportsAPI](https://datasportsapi.com) key (100 calls a day)
-Dartpijl fills in start times, results and stats (180's, highest finish,
-average) by itself:
+[TheSportsDB](https://www.thesportsdb.com) has the World Championship (league
+4554) for free. Dartpijl reads the day's order of play and results from it and
+fills in start times and set scores by itself. The source has **no stats**
+(180's, highest finish, average): enter those yourself when you want them.
 
-1. Create an account on **datasportsapi.com** and a *secret key*
-   (`sk_live_…`).
-2. The installer asks for it (and offers it again on an update when none is
-   set). By hand: add it to `/etc/dartpijl/dartpijl.toml` and restart:
+1. The free key `123` is enough. With a paid Patreon key you get more calls
+   per minute, but that is not needed.
+2. The installer asks for it (Enter = `123`) and offers it again on an update
+   when none is set. By hand: add it to `/etc/dartpijl/dartpijl.toml` and
+   restart:
 
    ```toml
-   datasportsapi_key = "sk_live_..."
+   thesportsdb_key = "123"
    ```
 
    ```sh
@@ -242,24 +245,34 @@ average) by itself:
    done
    ```
 
+Coming from DataSportsAPI (up to v0.1.8)? An update removes the old
+`datasportsapi_*` settings (a copy of the old config stays in
+`/etc/dartpijl/dartpijl.toml.vorige`) and asks for the new key. Participants,
+teams, predictions and results are kept; only the provider links are reset and
+filled again on the next run.
+
 How it works:
 
 - Every 20 minutes between 10:00 and 24:00 UTC today's matches, after
   midnight until 03:00 yesterday's, and every four hours the next two days
-  (order of play). That stays around 60–80 calls a day.
-- Players are linked by name (also abbreviated names such as "Kist C.").
-- A match the source reports as in progress is locked for predictions at
-  once, also when its start time was not known yet.
-- A finished match is saved with its stats, the winner moves on and the
-  standings are recomputed.
+  (order of play). Days with a started match that still has no result are
+  fetched again (up to three days back).
+- Players are linked by name (also abbreviated names and accents).
+- The source gives the session start ("Afternoon Session (1230 GMT)"), not the
+  time of each match. That time only fills a match without a start time; a
+  time you entered stays. A day without a session header leaves the time
+  empty: enter it yourself.
+- A finished match is saved, the winner moves on and the standings are
+  recomputed. Stats you entered are kept.
 - **A result you enter yourself is never overwritten.** When the source
   disagrees you get a message on *Beheer → Automatische uitslagen*.
 - A score that doesn't fit the best-of (e.g. legs instead of sets) is not
   saved but reported; enter that one by hand.
-- Nine-darters are not in the source: tick them yourself.
+- When the source refuses the key (HTTP 401–403) the automatic runs stop
+  until *Nu bijwerken* works again.
 
-The status, the calls left today and every message are on
-*Beheer → Automatische uitslagen*, with a *Nu bijwerken* button.
+The status and every message are on *Beheer → Automatische uitslagen*, with a
+*Nu bijwerken* button.
 
 ## 6. Backups and restore
 

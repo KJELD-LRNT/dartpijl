@@ -53,11 +53,19 @@ plan (in Dutch) is in `docs/opzet.md`.
 - `src/results.rs`: result validation and saving; moves the winner into
   `next_match_id` and refuses changes that would break a played next match.
 - `src/predictions.rs`: sessions, locking at `start_at`, joker limits.
-- `src/sync.rs`: automatic results from DataSportsAPI (league 195852). Pure
-  decisions (`decide`, `match_player`, `placeholder_times`, `days_to_fetch`)
-  with tests; the provider behind the `Source` trait (tests use a fake).
+- `src/sync.rs`: automatic results. Pure decisions (`decide`, `match_player`,
+  `placeholder_times`, `days_to_fetch`, `overdue_days`) with tests; the
+  provider behind the `Source` trait (tests use a fake).
   Never overwrite a result with `result_source = 'admin'`. `sync_log` messages
-  are shown to the admin, so they are Dutch. Mind the free quota (100/day).
+  are shown to the admin, so they are Dutch; a repeated message only moves
+  the newest line's time. HTTP 401/402/403 (`SyncError::Refused`, e.g. the trial
+  ended) sets `sync_state.stopped`: automatic runs skip until a manual run works.
+- `src/thesportsdb.rs`: the provider, TheSportsDB v1 (league 4554, free key
+  `123`, the key sits in the URL so errors drop it). One event per day whose
+  `strResult` text is parsed leniently (`parse_day_text`); ids are stable
+  hashes of names and date. It has no stats (`statistics` returns `None`, so
+  stored stats are kept) and only session start times (`start_is_session`:
+  they fill a missing `start_at`, never replace one).
 - `src/insights.rs`: upsets, most-picked players and the per-participant
   points breakdown (reuses the scoring functions).
 - Visibility: other people's teams, bonus answers and `/spelers` only after the

@@ -4,15 +4,16 @@
 <section class="card">
   <h1>Automatische uitslagen</h1>
   {% if enabled %}
-  <p><span class="badge open">aan</span> Elke {{ interval }} minuten haalt Dartpijl speeltijden, uitslagen, 180's, hoogste uitgooi en gemiddelde op bij DataSportsAPI. Een uitslag die je zelf invoert, wordt nooit overschreven. Een negendarter vink je zelf aan.</p>
+  <p><span class="badge open">aan</span> Elke {{ interval }} minuten haalt Dartpijl het speelschema en de uitslagen op bij <a href="https://www.thesportsdb.com/league/4554">TheSportsDB</a> (gratis). Daar typen vrijwilligers de uitslagen in, meestal binnen een paar uur. Een uitslag die je zelf invoert, wordt nooit overschreven. 180's, hoogste uitgooi, gemiddelde en een negendarter staan er niet in: die vul je zelf aan bij de uitslag, ze blijven staan.</p>
   {% else %}
-  <p><span class="badge closed">uit</span> Er is geen DataSportsAPI-sleutel ingesteld. Zet <code>datasportsapi_key</code> in <code>/etc/dartpijl/dartpijl.toml</code> en herstart de service, of voer de uitslagen zelf in.</p>
+  <p><span class="badge closed">uit</span> Er is geen TheSportsDB-sleutel ingesteld. Draai het installatiescript opnieuw (het vraagt erom; de gratis sleutel is <code>123</code>), of zet <code>thesportsdb_key = "123"</code> in <code>/etc/dartpijl/dartpijl.toml</code> en herstart de service. Of voer de uitslagen zelf in.</p>
   {% endif %}
+  {% if let Some(since) = stopped %}<p class="error" role="alert"><strong>Staat stil sinds {{ since }}:</strong> De bron weigert de sleutel (zie de melding hieronder). Dartpijl probeert het niet meer vanzelf, zodat je log niet volloopt. Voer de uitslagen zelf in onder <a href="/admin/uitslagen">Uitslagen</a>; na een nieuw abonnement of een nieuwe sleutel klik je op Nu bijwerken.</p>{% endif %}
   {% if let Some(n) = notice %}<p class="notice" role="status">{{ n }}</p>{% endif %}
   <div class="table-wrap"><table>
     <tbody>
       <tr><th>Laatste keer</th><td>{{ last_run }}</td></tr>
-      <tr><th>Verzoeken over vandaag</th><td>{{ remaining }}</td></tr>
+      {% if let Some(r) = remaining %}<tr><th>Verzoeken over</th><td>{{ r }}</td></tr>{% endif %}
       <tr><th>Spelers gekoppeld</th><td>{{ linked }} van {{ players }}</td></tr>
       <tr><th>Uitslagen via de bron</th><td>{{ synced_results }}</td></tr>
     </tbody>

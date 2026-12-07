@@ -228,3 +228,72 @@ async fn login_log_entries_keeps_rows_and_adds_recent_registrations() {
         ]
     );
 }
+
+#[tokio::test]
+async fn switching_to_thesportsdb_keeps_everything_of_the_participants() {
+    let db = pool().await;
+    migrator_before("sync thesportsdb")
+        .run(&db)
+        .await
+        .expect("old migrations");
+    exec(
+        &db,
+        "INSERT INTO users (id, name, email, password_hash, created_at) VALUES (1, 'Anna', 'a@example.nl', 'x', 0)",
+    )
+    .await;
+    old_tournament(&db, 1, 4_000_000_000).await;
+    exec(&db, "UPDATE players SET external_id = id + 5000").await;
+    exec(
+        &db,
+        "INSERT INTO matches (id, tournament_id, round, slot, player1_id, player2_id, best_of, status, sets1, sets2, winner_id, result_source, external_id)
+         VALUES (1, 1, 1, 1, 101, 102, 5, 'finished', 3, 1, 101, 'sync', 777)",
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO predictions (user_id, match_id, winner_id, sets_winner, sets_loser, updated_at) VALUES (1, 1, 101, 3, 1, 0)",
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO sync_state (key, value) VALUES ('stopped', '5'), ('remaining', '0')",
+    )
+    .await;
+    let count = |sql: &'static str| {
+        let db = db.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sql)
+                .fetch_one(&db)
+                .await
+                .expect(sql)
+        }
+    };
+    let before = (
+        count("SELECT COUNT(*) FROM users").await,
+        count("SELECT COUNT(*) FROM team_picks").await,
+        count("SELECT COUNT(*) FROM predictions").await,
+        count("SELECT COUNT(*) FROM matches WHERE status = 'finished'").await,
+    );
+
+    dartpijl::db::MIGRATOR
+        .run(&db)
+        .await
+        .expect("new migrations");
+
+    let after = (
+        count("SELECT COUNT(*) FROM users").await,
+        count("SELECT COUNT(*) FROM team_picks").await,
+        count("SELECT COUNT(*) FROM predictions").await,
+        count("SELECT COUNT(*) FROM matches WHERE status = 'finished'").await,
+    );
+    assert_eq!(before, (1, 4, 1, 1));
+    assert_eq!(after, before);
+    // The old provider's ids and state are gone; the result itself stays.
+    assert_eq!(count("SELECT COUNT(external_id) FROM players").await, 0);
+    assert_eq!(count("SELECT COUNT(external_id) FROM matches").await, 0);
+    assert_eq!(count("SELECT COUNT(*) FROM sync_state").await, 0);
+    assert_eq!(
+        count("SELECT COUNT(*) FROM matches WHERE result_source = 'sync' AND sets1 = 3").await,
+        1
+    );
+}

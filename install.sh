@@ -123,7 +123,7 @@ Zonder opties: nieuwe installatie, of bijwerken als Dartpijl al geïnstalleerd i
 
 Zonder vragen (sudo -E): DARTPIJL_PUBLIC_URL=https://…, de eerste beheerder met
 DARTPIJL_ADMIN_EMAIL, DARTPIJL_PASSWORD en eventueel DARTPIJL_ADMIN_NAME, en
-automatische uitslagen met DARTPIJL_DATASPORTSAPI_KEY=sk_live_….
+automatische uitslagen met DARTPIJL_THESPORTSDB_KEY=123 (de gratis sleutel).
 Een andere repo: DARTPIJL_REPO=eigenaar/naam.
   -h, --help        deze hulp
 
@@ -381,18 +381,22 @@ EOF
 
 # ---------- automatic results ----------
 
-SYNC_API="https://api.datasportsapi.com"
+SYNC_API="https://www.thesportsdb.com/api/v1/json"
+SYNC_LEAGUE=4554
+FREE_KEY=123
 
-valid_key() { [[ "$1" =~ ^[A-Za-z0-9_-]{10,200}$ ]]; }
+valid_key() { [[ "$1" =~ ^[A-Za-z0-9_-]{1,200}$ ]]; }
 
-# test_key KEY -> prints the HTTP status (000 = no connection). The key goes
-# to curl through a private header file, never on its command line.
+# test_key KEY -> prints the HTTP status (000 = no connection), or 200 only
+# when the darts league came back. The v1 API takes the key in the URL; it
+# goes to curl through a private config file, never on its command line.
 test_key() {
-  local hdr code
-  hdr="$(mktemp)"; chmod 0600 "$hdr"
-  printf 'Authorization: Bearer %s\n' "$1" >"$hdr"
-  code="$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H "@$hdr" "$SYNC_API/v2/leagues?category=1007939" || true)"
-  rm -f "$hdr"
+  local cfg out code
+  cfg="$(mktemp)"; out="$(mktemp)"; chmod 0600 "$cfg" "$out"
+  printf 'url = "%s/%s/lookupleague.php?id=%s"\n' "$SYNC_API" "$1" "$SYNC_LEAGUE" >"$cfg"
+  code="$(curl -s -m 20 -o "$out" -w '%{http_code}' -K "$cfg" || true)"
+  if [ "$code" = 200 ] && ! grep -q '"idLeague":"'"$SYNC_LEAGUE"'"' "$out"; then code=404; fi
+  rm -f "$cfg" "$out"
   printf '%s' "${code:-000}"
 }
 
@@ -400,43 +404,42 @@ test_key() {
 choose_sync() {
   SYNC_KEY=""
   if [ "$ASSUME_YES" = 1 ]; then
-    if [ -n "${DARTPIJL_DATASPORTSAPI_KEY:-}" ]; then
-      valid_key "$DARTPIJL_DATASPORTSAPI_KEY" || die "DARTPIJL_DATASPORTSAPI_KEY bevat ongeldige tekens."
-      SYNC_KEY="$DARTPIJL_DATASPORTSAPI_KEY"
-      ok "Automatische uitslagen aan (sleutel uit DARTPIJL_DATASPORTSAPI_KEY, niet gecontroleerd)"
+    if [ -n "${DARTPIJL_THESPORTSDB_KEY:-}" ]; then
+      valid_key "$DARTPIJL_THESPORTSDB_KEY" || die "DARTPIJL_THESPORTSDB_KEY bevat ongeldige tekens."
+      SYNC_KEY="$DARTPIJL_THESPORTSDB_KEY"
+      ok "Automatische uitslagen aan (sleutel uit DARTPIJL_THESPORTSDB_KEY, niet gecontroleerd)"
     else
-      say "Automatische uitslagen: uit (geen DARTPIJL_DATASPORTSAPI_KEY). Later aan te zetten, zie INSTALL.md §5b."
+      say "Automatische uitslagen: uit (geen DARTPIJL_THESPORTSDB_KEY; de gratis sleutel is $FREE_KEY). Later aan te zetten, zie INSTALL.md §5b."
     fi
     return
   fi
   cat <<TXT
 
 ${B}Automatische uitslagen?${R}
-Met een gratis sleutel van DataSportsAPI (https://datasportsapi.com, 100
-verzoeken per dag) vult Dartpijl zelf speeltijden, uitslagen, 180's, hoogste
-uitgooi en gemiddelde in. Een uitslag die je zelf invoert, gaat altijd voor.
-Maak een account op datasportsapi.com en kopieer daar de ${B}secret key${R}
-(begint met sk_live_). Laat leeg om alles zelf in te voeren.
+Dartpijl kan het speelschema en de uitslagen zelf ophalen bij TheSportsDB
+(https://www.thesportsdb.com). Dat is gratis, zonder account: de gratis
+sleutel is ${B}$FREE_KEY${R}. Heb je een eigen (betaalde) sleutel, vul die dan in.
+180's, hoogste uitgooi en gemiddelde staan daar niet in; die vul je zelf aan.
+Een uitslag die je zelf invoert, gaat altijd voor.
 
 TXT
+  if ! confirm "Automatische uitslagen aanzetten?" y; then
+    say "Automatische uitslagen: uit. Later aan te zetten, zie INSTALL.md §5b."
+    return
+  fi
   local tries=0 code
   while [ $tries -lt 3 ]; do
     tries=$((tries + 1))
-    ask_secret "DataSportsAPI-sleutel (leeg = zelf invoeren)"
+    ask_secret "TheSportsDB-sleutel (Enter = gratis sleutel $FREE_KEY)"
     REPLY="$(printf '%s' "$REPLY" | tr -d '[:space:]')"
-    if [ -z "$REPLY" ]; then say "Automatische uitslagen: uit. Later aan te zetten, zie INSTALL.md §5b."; return; fi
+    [ -z "$REPLY" ] && REPLY="$FREE_KEY"
     if ! valid_key "$REPLY"; then warn "Dat ziet er niet uit als een sleutel (alleen letters, cijfers, _ en -)."; continue; fi
-    case "$REPLY" in
-      pk_*) warn "Dit is een publieke widgetsleutel (pk_…). Gebruik de secret key (sk_live_…)."; continue ;;
-      sk_*) ;;
-      *) warn "Een secret key van DataSportsAPI begint met sk_live_. Weet je zeker dat dit de goede is?" ;;
-    esac
-    say "Sleutel controleren bij DataSportsAPI (1 verzoek)…"
+    say "Sleutel controleren bij TheSportsDB (1 verzoek)…"
     code="$(test_key "$REPLY")"
     case "$code" in
       200) SYNC_KEY="$REPLY"; ok "Sleutel werkt; automatische uitslagen aan"; return ;;
-      401|403) warn "DataSportsAPI weigert deze sleutel (HTTP $code)." ;;
-      429) SYNC_KEY="$REPLY"; warn "Limiet van DataSportsAPI bereikt; de sleutel is wel bekend. Automatische uitslagen aan."; return ;;
+      401|403) warn "TheSportsDB weigert deze sleutel (HTTP $code)." ;;
+      429) SYNC_KEY="$REPLY"; warn "Limiet van TheSportsDB bereikt; de sleutel is wel bekend. Automatische uitslagen aan."; return ;;
       *)
         warn "Kon de sleutel niet controleren (HTTP $code; geen internet?)."
         if confirm "Toch deze sleutel gebruiken?" y; then SYNC_KEY="$REPLY"; ok "Automatische uitslagen aan (niet gecontroleerd)"; return; fi ;;
@@ -445,14 +448,38 @@ TXT
   warn "Geen werkende sleutel; automatische uitslagen blijven uit. Later aan te zetten, zie INSTALL.md §5b."
 }
 
-has_sync_key() { grep -qE '^datasportsapi_key = "' "$CONFIG"; }
+has_sync_key() { grep -qE '^thesportsdb_key = "' "$CONFIG"; }
+
+# Settings older versions wrote that do nothing any more.
+OLD_SETTINGS='datasportsapi_key|datasportsapi_url|datasportsapi_league|admin_bind|admin_subnets|admin_public'
+
+has_old_sync_key() { grep -qE '^datasportsapi_key = "' "$CONFIG"; }
+
+# Remove OLD_SETTINGS from the config, each with the comment block right
+# above it. A copy of the old file stays as $CONFIG.vorige, which a rollback
+# puts back (the previous version doesn't know the new settings).
+cleanup_old_settings() {
+  cp -p "$CONFIG" "$CONFIG.vorige"
+  grep -qE "^#? ?($OLD_SETTINGS) = " "$CONFIG" || return 0
+  local tmp removed
+  removed="$(grep -oE "^#? ?($OLD_SETTINGS) = " "$CONFIG" | sed -E 's/^#? ?//; s/ = $//' | sort -u | tr '\n' ' ')"
+  tmp="$(mktemp)"
+  awk -v re="^#? ?($OLD_SETTINGS) = " '
+    /^#/ && $0 !~ re { buf = buf $0 "\n"; next }
+    $0 ~ re { buf = ""; next }
+    { printf "%s", buf; buf = ""; print }
+    END { printf "%s", buf }
+  ' "$CONFIG" | cat -s >"$tmp"
+  install -o root -g "$SVC_USER" -m 0640 "$tmp" "$CONFIG"; rm -f "$tmp"
+  ok "Oude instellingen opgeruimd: ${removed% } (de vorige configuratie staat in $CONFIG.vorige)"
+}
 
 # put SYNC_KEY into an existing config (update path)
 store_sync_key() {
-  if grep -qE '^#? ?datasportsapi_key = ' "$CONFIG"; then
-    sed -i -E "s|^#? ?datasportsapi_key = .*|datasportsapi_key = \"$SYNC_KEY\"|" "$CONFIG"
+  if grep -qE '^#? ?thesportsdb_key = ' "$CONFIG"; then
+    sed -i -E "s|^#? ?thesportsdb_key = .*|thesportsdb_key = \"$SYNC_KEY\"|" "$CONFIG"
   else
-    printf '\n# Automatic results (DataSportsAPI)\ndatasportsapi_key = "%s"\n' "$SYNC_KEY" >>"$CONFIG"
+    printf '\n# Automatic results from TheSportsDB (free key: %s)\nthesportsdb_key = "%s"\n' "$FREE_KEY" "$SYNC_KEY" >>"$CONFIG"
   fi
   has_sync_key || die "Sleutel opslaan in $CONFIG mislukt"
   ok "Sleutel opgeslagen in $CONFIG"
@@ -487,7 +514,7 @@ write_config() {
       -e "s|^backup_dir = .*|backup_dir = \"$BACKUPS\"|" \
       -e "s|^cookie_secure = .*|cookie_secure = true|" \
       "$PKG/deploy/dartpijl.example.toml" >"$tmp"
-  if [ -n "${SYNC_KEY:-}" ]; then sed -i -E "s|^# datasportsapi_key = .*|datasportsapi_key = \"$SYNC_KEY\"|" "$tmp"; fi
+  if [ -n "${SYNC_KEY:-}" ]; then sed -i -E "s|^# thesportsdb_key = .*|thesportsdb_key = \"$SYNC_KEY\"|" "$tmp"; fi
   install -o root -g "$SVC_USER" -m 0640 "$tmp" "$CONFIG"; rm -f "$tmp"
   grep -q "^bind = \"$BIND\"" "$CONFIG" || die "Configuratie schrijven mislukt"
   ok "Configuratie geschreven: $CONFIG"
@@ -618,7 +645,7 @@ ${GRN}${B}Dartpijl $(installed_version) is geïnstalleerd.${R}
   Handleiding:     $DOC/INSTALL.md
 EOF
   if has_sync_key; then
-    say "  Uitslagen:       automatisch via DataSportsAPI (status: Beheer → Automatische uitslagen)"
+    say "  Uitslagen:       automatisch via TheSportsDB (status: Beheer → Automatische uitslagen)"
   else
     say "  Uitslagen:       zelf invoeren (automatisch kan later, zie INSTALL.md §5b)"
   fi
@@ -686,10 +713,16 @@ do_update() {
 
   cp -p "$BIN" "$BIN.vorige"
   install_files
+  local had_old_key=0
+  has_old_sync_key && had_old_key=1
+  cleanup_old_settings
   new_settings
-  if ! has_sync_key && [ "$ASSUME_YES" != 1 ] && confirm "Automatische uitslagen (DataSportsAPI) aanzetten?" n; then
+  if ! has_sync_key; then
+    if [ "$had_old_key" = 1 ]; then
+      say "DataSportsAPI is vervangen door TheSportsDB (gratis); je oude sleutel is opgeruimd."
+    fi
     choose_sync
-    [ -n "$SYNC_KEY" ] && store_sync_key
+    if [ -n "$SYNC_KEY" ]; then store_sync_key; fi
   fi
   if [ "$HAS_SYSTEMD" = 0 ]; then ok "Bijgewerkt naar $NEW_VERSION (start de service zelf)"; return; fi
   systemctl restart dartpijl.service
@@ -705,6 +738,10 @@ do_update() {
   install -o "$SVC_USER" -g "$SVC_USER" -m 0640 "$snapshot" "$DB"
   warn "Database teruggezet van $snapshot (de bijgewerkte staat bewaard als $aside)"
   install -m 0755 "$BIN.vorige" "$BIN"
+  if [ -f "$CONFIG.vorige" ]; then
+    install -o root -g "$SVC_USER" -m 0640 "$CONFIG.vorige" "$CONFIG"
+    warn "Configuratie teruggezet van $CONFIG.vorige"
+  fi
   systemctl start dartpijl.service
   if health "$(current_bind)"; then die "Teruggezet naar $cur; Dartpijl draait weer. Meld het probleem met de uitvoer hierboven."; fi
   die "Terugzetten lukte niet. Zie journalctl -u dartpijl.service en INSTALL.md §7."

@@ -1,6 +1,6 @@
 //! Periodic background work, run by a single `tokio::time::interval`:
 //! session cleanup every minute, an hourly database snapshot and, with a
-//! DataSportsAPI key, the result sync every `sync_interval_minutes`.
+//! TheSportsDB key, the result sync every `sync_interval_minutes`.
 
 use std::time::{Duration, Instant};
 
@@ -78,7 +78,7 @@ async fn cleanup(state: &AppState) -> anyhow::Result<()> {
 /// one-line summary.
 pub async fn run_sync(state: &AppState, force: bool) -> String {
     let Some(source) = state.sync.clone() else {
-        return "Automatische uitslagen staan uit (geen DataSportsAPI-sleutel).".to_owned();
+        return "Automatische uitslagen staan uit (geen TheSportsDB-sleutel ingesteld).".to_owned();
     };
     let _guard = state.sync_lock.lock().await;
     match sync::run_once(&state.db, source.as_ref(), now(), force).await {
@@ -97,11 +97,13 @@ pub async fn run_sync(state: &AppState, force: bool) -> String {
         }
         Err(err) => {
             tracing::error!(error = %err, "sync failed");
-            let message = format!("Synchroniseren mislukt: {err}");
-            if let Err(e) = sync::log(&state.db, "error", &message).await {
-                tracing::error!(error = %e, "could not write sync log");
+            match sync::record_failure(&state.db, &err, now()).await {
+                Ok(message) => message,
+                Err(e) => {
+                    tracing::error!(error = %e, "could not write sync log");
+                    format!("Synchroniseren mislukt: {err}")
+                }
             }
-            message
         }
     }
 }

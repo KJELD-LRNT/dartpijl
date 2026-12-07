@@ -28,10 +28,13 @@ struct SyncPage<'a> {
     enabled: bool,
     interval: u64,
     last_run: String,
-    remaining: String,
+    /// Calls left, when the provider says so (TheSportsDB mostly doesn't).
+    remaining: Option<String>,
     linked: i64,
     players: i64,
     synced_results: i64,
+    /// Since when the provider refuses the key, if it does.
+    stopped: Option<String>,
     log: Vec<LogRow>,
     notice: Option<String>,
 }
@@ -65,9 +68,16 @@ async fn page(
         .await?
         .and_then(|v| v.parse::<i64>().ok())
         .map_or_else(|| "nog niet".to_owned(), format_dutch);
-    let remaining = sync::state_get(&state.db, "remaining")
+    let limit = sync::state_get(&state.db, "limit").await?;
+    let remaining = match (sync::state_get(&state.db, "remaining").await?, limit) {
+        (Some(left), Some(limit)) => Some(format!("{left} van {limit}")),
+        (Some(left), None) => Some(left),
+        (None, _) => None,
+    };
+    let stopped = sync::state_get(&state.db, "stopped")
         .await?
-        .map_or_else(|| "onbekend".to_owned(), |v| format!("{v} van 100"));
+        .and_then(|v| v.parse::<i64>().ok())
+        .map(format_dutch);
     let log =
         sqlx::query!("SELECT created_at, level, message FROM sync_log ORDER BY id DESC LIMIT 30")
             .fetch_all(&state.db)
@@ -89,6 +99,7 @@ async fn page(
         linked,
         players,
         synced_results,
+        stopped,
         log,
         notice,
     })

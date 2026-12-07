@@ -313,6 +313,17 @@ pub async fn dashboard(
             tone: "alarm",
         });
     }
+    let stopped = crate::sync::state_get(&state.db, "stopped").await?;
+    if stopped.is_some() {
+        attention.push(Tile {
+            label: "Automatische uitslagen",
+            value: "Staan stil".to_owned(),
+            note: "De bron weigert de sleutel. Voer uitslagen zelf in.".to_owned(),
+            href: "/admin/sync",
+            link: "bekijken",
+            tone: "alarm",
+        });
+    }
     if c.warnings > 0 {
         attention.push(Tile {
             label: "Meldingen van de sync",
@@ -338,7 +349,9 @@ pub async fn dashboard(
         .and_then(|v| v.parse::<i64>().ok());
     status.push(Tile {
         label: "Automatische uitslagen",
-        value: if state.sync.is_some() {
+        value: if state.sync.is_some() && stopped.is_some() {
+            "Staat stil".to_owned()
+        } else if state.sync.is_some() {
             "Aan".to_owned()
         } else {
             "Uit".to_owned()
@@ -346,15 +359,18 @@ pub async fn dashboard(
         note: match (state.sync.is_some(), last_run) {
             (false, _) => "Geen API-sleutel; je voert uitslagen zelf in.".to_owned(),
             (true, None) => "Nog niet gedraaid.".to_owned(),
-            (true, Some(at)) => format!(
-                "Laatst {} · {} verzoeken over",
-                format_dutch(at),
-                remaining.as_deref().unwrap_or("?")
-            ),
+            (true, Some(at)) => match remaining {
+                Some(left) => format!("Laatst {} · {left} verzoeken over", format_dutch(at)),
+                None => format!("Laatst {}", format_dutch(at)),
+            },
         },
         href: "/admin/sync",
         link: "sync",
-        tone: if state.sync.is_some() { "good" } else { "" },
+        tone: match (state.sync.is_some(), stopped.is_some()) {
+            (true, false) => "good",
+            (true, true) => "alarm",
+            _ => "",
+        },
     });
     status.push(Tile {
         label: "Open uitnodigingen",

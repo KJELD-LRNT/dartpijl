@@ -251,7 +251,7 @@ fieldset.match.has-joker { border-color: var(--accent); }
 
 /* Sync log */
 .sync-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.sync-log li { padding-left: 12px; border-left: 3px solid var(--border); }
+.sync-log li { padding-left: 12px; border-left: 3px solid var(--border); overflow-wrap: anywhere; min-width: 0; }
 .sync-log li.warn { border-left-color: #ffb020; }
 .sync-log li.error { border-left-color: var(--danger); }
 .sync-log li.info { border-left-color: var(--good); }
