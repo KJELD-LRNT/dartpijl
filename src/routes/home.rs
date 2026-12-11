@@ -7,8 +7,8 @@ use crate::auth::{CurrentUser, User};
 use crate::csrf::CsrfToken;
 use crate::error::AppResult;
 use crate::state::AppState;
-use crate::time_util::format_dutch_short;
-use crate::{bonus, insights, standings, team, tournament};
+use crate::time_util::{format_dutch_short, now};
+use crate::{bonus, insights, predictions, standings, team, tournament};
 
 struct Status {
     tournament_name: String,
@@ -53,6 +53,16 @@ struct HomePage<'a> {
     finished_matches: i64,
     session: Option<SessionNews>,
     participants: Vec<ParticipantRow>,
+    reminder: Option<ReminderView>,
+}
+
+/// Predictions still to make for the next session.
+struct ReminderView {
+    session: String,
+    locks_at: String,
+    time_left: Option<String>,
+    missing: usize,
+    total: usize,
 }
 
 struct UpsetView {
@@ -172,6 +182,23 @@ pub async fn index(
         .collect(),
         _ => Vec::new(),
     };
+    let reminder = match &current {
+        None => None,
+        Some(t) => {
+            let matches = predictions::matches(&state.db, t.id).await?;
+            let saved = predictions::saved(&state.db, t.id, user.id).await?;
+            let ts = now();
+            predictions::reminder(&matches, |id| saved.contains_key(&id), ts).map(|r| {
+                ReminderView {
+                    session: r.session,
+                    locks_at: format_dutch_short(r.locks_at),
+                    time_left: predictions::time_left(ts, r.locks_at),
+                    missing: r.missing,
+                    total: r.total,
+                }
+            })
+        }
+    };
     let status = match current {
         None => None,
         Some(t) => {
@@ -208,5 +235,6 @@ pub async fn index(
         finished_matches,
         session,
         participants,
+        reminder,
     })
 }

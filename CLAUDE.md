@@ -52,7 +52,9 @@ plan (in Dutch) is in `docs/opzet.md`.
   (arrows and day winner).
 - `src/results.rs`: result validation and saving; moves the winner into
   `next_match_id` and refuses changes that would break a played next match.
-- `src/predictions.rs`: sessions, locking at `start_at`, joker limits.
+- `src/predictions.rs`: sessions, locking at `start_at`, joker limits; the
+  home page reminder (`reminder`: unpredicted open matches of the next
+  session, matches without a start time left out).
 - `src/sync.rs`: automatic results. Pure decisions (`decide`, `match_player`,
   `placeholder_times`, `days_to_fetch`, `overdue_days`) with tests; the
   provider behind the `Source` trait (tests use a fake).

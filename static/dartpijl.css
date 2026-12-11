@@ -239,6 +239,10 @@ td, th, .counter, .num { font-variant-numeric: tabular-nums; }
 .upset { border-left: 0; background: linear-gradient(135deg, #7a1e22, #4a1216); border-color: #8a2a2e; }
 .day-winner strong, .upset strong { font-family: var(--display); font-size: 1.15rem; letter-spacing: .01em; }
 .upset .muted { color: #f3c9c9; }
+.reminder { border-left: 4px solid var(--accent); background: var(--notice); }
+.reminder p { margin: 4px 0; }
+.reminder p:last-child { margin-top: 12px; }
+.reminder strong:first-child { font-family: var(--display); font-size: 1.15rem; letter-spacing: .01em; }
 
 /* Good news is green, choices are red. */
 fieldset.category.complete legend, fieldset.category.complete .counter, .checklist .done::before, .badge.open { color: var(--good); }

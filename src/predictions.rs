@@ -70,6 +70,61 @@ pub fn session_of(start_at: Option<i64>) -> (i64, String) {
     (date_key * 10 + i64::from(evening), label)
 }
 
+/// A nudge on the home page: the next session still has open matches
+/// without a prediction.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reminder {
+    /// Session label, e.g. `vr 11 dec · avond`.
+    pub session: String,
+    /// When the first unpredicted match of that session locks.
+    pub locks_at: i64,
+    pub missing: usize,
+    pub total: usize,
+}
+
+/// The reminder for the next session with open matches, if the participant
+/// has not predicted all of them. Matches without a start time have no
+/// deadline and are left out.
+pub fn reminder(
+    matches: &[MatchInfo],
+    predicted: impl Fn(i64) -> bool,
+    ts: i64,
+) -> Option<Reminder> {
+    let open: Vec<&MatchInfo> = matches
+        .iter()
+        .filter(|m| m.start_at.is_some() && m.is_open_at(ts))
+        .collect();
+    let next = open.iter().map(|m| session_of(m.start_at).0).min()?;
+    let session: Vec<&&MatchInfo> = open
+        .iter()
+        .filter(|m| session_of(m.start_at).0 == next)
+        .collect();
+    let missing: Vec<i64> = session
+        .iter()
+        .filter(|m| !predicted(m.id))
+        .filter_map(|m| m.start_at)
+        .collect();
+    Some(Reminder {
+        session: session_of(missing.iter().copied().min()).1,
+        locks_at: missing.iter().copied().min()?,
+        missing: missing.len(),
+        total: session.len(),
+    })
+}
+
+/// "over 2 uur" or "over 25 minuten" while the lock is within a day.
+pub fn time_left(ts: i64, at: i64) -> Option<String> {
+    let minutes = (at - ts).div_euclid(60);
+    match minutes {
+        ..1 => None,
+        1 => Some("over 1 minuut".to_owned()),
+        2..60 => Some(format!("over {minutes} minuten")),
+        60..120 => Some("over 1 uur".to_owned()),
+        120..1440 => Some(format!("over {} uur", minutes / 60)),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PredictionInput {
     pub match_id: i64,
@@ -306,6 +361,53 @@ mod tests {
             }
             .is_open_at(i64::MAX - 1)
         );
+    }
+
+    #[test]
+    fn reminder_for_the_next_session_only() {
+        // 20:00 and 21:15 on one evening, 13:30 the next afternoon.
+        let evening = 1_797_015_600;
+        let at = |id, start| MatchInfo {
+            id,
+            start_at: Some(start),
+            ..info()
+        };
+        let list = vec![
+            at(1, evening),
+            at(2, evening + 4500),
+            at(3, evening + 63_000),
+            MatchInfo {
+                start_at: None,
+                ..at(4, 0)
+            },
+        ];
+        let r = reminder(&list, |_| false, evening - 7200).expect("reminder");
+        assert_eq!(r.session, "vr 11 dec · avond");
+        assert_eq!((r.locks_at, r.missing, r.total), (evening, 2, 2));
+
+        // Only the later match left: its own lock time.
+        let r = reminder(&list, |id| id == 1, evening - 7200).expect("reminder");
+        assert_eq!((r.locks_at, r.missing), (evening + 4500, 1));
+
+        // All predicted: no reminder, also not for the next day.
+        assert_eq!(reminder(&list, |id| id <= 2, evening - 7200), None);
+
+        // Once the evening has started, the next afternoon is up.
+        let r = reminder(&list, |_| false, evening + 5000).expect("reminder");
+        assert_eq!(r.session, "za 12 dec · middag");
+
+        // Nothing planned: no reminder.
+        assert_eq!(reminder(&list[3..], |_| false, 0), None);
+    }
+
+    #[test]
+    fn time_left_within_a_day() {
+        assert_eq!(time_left(0, 30), None);
+        assert_eq!(time_left(0, 60).as_deref(), Some("over 1 minuut"));
+        assert_eq!(time_left(0, 25 * 60).as_deref(), Some("over 25 minuten"));
+        assert_eq!(time_left(0, 90 * 60).as_deref(), Some("over 1 uur"));
+        assert_eq!(time_left(0, 5 * 3600 + 59).as_deref(), Some("over 5 uur"));
+        assert_eq!(time_left(0, 24 * 3600), None);
     }
 
     #[test]
