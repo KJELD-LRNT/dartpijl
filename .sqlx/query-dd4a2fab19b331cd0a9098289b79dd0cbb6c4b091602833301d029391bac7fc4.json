@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"count!: i64\", MAX(start_at) AS \"last: i64\" FROM matches\n               WHERE tournament_id = ? AND status != 'finished' AND external_id IS NULL\n                 AND player1_id IS NOT NULL AND player2_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "last: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "dd4a2fab19b331cd0a9098289b79dd0cbb6c4b091602833301d029391bac7fc4"
+}

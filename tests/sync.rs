@@ -435,3 +435,49 @@ impl Source for NoStats {
         None
     }
 }
+
+/// Records which days were asked for.
+#[derive(Default)]
+struct Recorder(std::sync::Mutex<Vec<String>>);
+
+impl Source for Recorder {
+    async fn fixtures(&self, day: &str) -> Result<Vec<ApiFixture>, SyncError> {
+        self.0.lock().expect("lock").push(day.to_owned());
+        Ok(Vec::new())
+    }
+    async fn statistics(&self, _id: i64) -> Result<Option<ApiStats>, SyncError> {
+        Ok(None)
+    }
+    fn remaining(&self) -> Option<i64> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_manual_run_before_the_tournament_fetches_the_days_of_the_draw() {
+    let s = setup().await;
+    let db = s.t.state.db.clone();
+    // Four days before the start: besides the two order-of-play days, the
+    // days with unlinked matches (from the start of the tournament), at most
+    // eight calls in one run.
+    let ts = NOW - 4 * 86_400;
+    let rec = Recorder::default();
+    sync::run_once(&db, &rec, ts, true).await.expect("sync");
+    let asked = rec.0.lock().expect("lock").clone();
+    assert_eq!(&asked[..2], ["2030-12-08", "2030-12-09"], "{asked:?}");
+    assert!(asked.contains(&"2030-12-11".to_owned()), "{asked:?}");
+    assert!(!asked.contains(&"2030-12-10".to_owned()), "{asked:?}");
+    assert!(asked.len() <= 8, "{asked:?}");
+
+    // A day with a linked match is not asked for again.
+    sqlx::query(
+        "UPDATE matches SET external_id = 1, start_at = 1923249600 WHERE round = 1 AND slot = 1",
+    )
+    .execute(&db)
+    .await
+    .expect("link");
+    let rec = Recorder::default();
+    sync::run_once(&db, &rec, ts, true).await.expect("sync");
+    let asked = rec.0.lock().expect("lock").clone();
+    assert!(!asked.contains(&"2030-12-11".to_owned()), "{asked:?}");
+}

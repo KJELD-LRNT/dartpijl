@@ -374,3 +374,56 @@ async fn assets_are_versioned_and_cached() {
             .contains("immutable")
     );
 }
+
+#[tokio::test]
+async fn home_reminds_of_open_predictions_for_the_next_session() {
+    let s = setup().await;
+    let db = s.t.state.db.clone();
+    let anna = participant(&s, "anna@example.nl").await;
+    let m1 = match_id(&db, 1, 1).await;
+    let m2 = match_id(&db, 1, 2).await;
+    // Only matches 1 and 2 are in the next session (2030-12-11 21:00 NL).
+    sqlx::query("UPDATE matches SET start_at = 1955000000")
+        .execute(&db)
+        .await
+        .expect("later");
+    sqlx::query("UPDATE matches SET start_at = 1923249600 WHERE id IN (?, ?)")
+        .bind(m1)
+        .bind(m2)
+        .execute(&db)
+        .await
+        .expect("next");
+
+    let home = send(&s.t.app, get("/", &anna.cookies)).await;
+    assert!(
+        home.body.contains("Vergeet je voorspellingen niet!"),
+        "{}",
+        home.body
+    );
+    assert!(
+        home.body
+            .contains("de 2 partijen van <strong>wo 11 dec · avond</strong>"),
+        "{}",
+        home.body
+    );
+    assert!(home.body.contains("wo 11 dec 21:00"), "{}", home.body);
+
+    // One predicted: one to go.
+    let p1 = players_of(&db, m1).await.0.expect("p");
+    let form = format!("csrf={}&m{m1}=1&w{m1}={p1}", anna.csrf);
+    let reply = send(&s.t.app, post("/voorspellen", &anna.cookies, &form)).await;
+    assert!(reply.body.contains("Je voorspellingen zijn opgeslagen"));
+    let home = send(&s.t.app, get("/", &anna.cookies)).await;
+    assert!(home.body.contains("1 van de 2 partijen"), "{}", home.body);
+
+    // Both predicted: no reminder, although later sessions are still open.
+    let p2 = players_of(&db, m2).await.0.expect("p");
+    let form = format!("csrf={}&m{m2}=1&w{m2}={p2}", anna.csrf);
+    send(&s.t.app, post("/voorspellen", &anna.cookies, &form)).await;
+    let home = send(&s.t.app, get("/", &anna.cookies)).await;
+    assert!(
+        !home.body.contains("Vergeet je voorspellingen"),
+        "{}",
+        home.body
+    );
+}

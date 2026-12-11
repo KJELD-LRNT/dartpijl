@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Klassement{% endblock %}
 {% block content %}
+{% if let Some(r) = reminder %}
+<section class="card reminder" role="status">
+  <p><strong>Vergeet je voorspellingen niet!</strong></p>
+  <p>{% if r.missing == r.total %}Je hebt {% if r.total == 1 %}de partij{% else %}de {{ r.total }} partijen{% endif %}{% else %}Je hebt {{ r.missing }} van de {{ r.total }} partijen{% endif %} van <strong>{{ r.session }}</strong> nog niet voorspeld. {% if r.missing == 1 %}Die gaat{% else %}De eerste gaat{% endif %} op slot op <strong>{{ r.locks_at }}</strong>{% if let Some(left) = r.time_left %} ({{ left }}){% endif %}.</p>
+  <p><a href="/voorspellen" class="button">Nu voorspellen</a></p>
+</section>
+{% endif %}
 {% if let Some(news) = session %}
 {% for u in news.upsets %}
 <section class="card upset" role="status">

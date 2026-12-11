@@ -236,14 +236,10 @@ fills in start times and set scores by itself. The source has **no stats**
    systemctl restart dartpijl
    ```
 
-3. Link the draw at once instead of waiting for the match days (optional,
-   one call per day):
-
-   ```sh
-   for d in 11 12 13 14 15 16 17 18 19; do
-     runuser -u dartpijl -- dartpijl --config /etc/dartpijl/dartpijl.toml sync --date 2026-12-$d
-   done
-   ```
+3. Click *Nu bijwerken* on *Beheer → Automatische uitslagen* to link the
+   draw at once. The free key allows about ten calls a minute, so one run
+   fetches at most eight days; click again a minute later for the rest (or
+   let the automatic runs do it).
 
 Coming from DataSportsAPI (up to v0.1.8)? An update removes the old
 `datasportsapi_*` settings (a copy of the old config stays in
@@ -255,7 +251,8 @@ How it works:
 
 - Every 20 minutes between 10:00 and 24:00 UTC today's matches, after
   midnight until 03:00 yesterday's, and every four hours the next two days
-  (order of play). Days with a started match that still has no result are
+  (order of play), plus the days of matches that are not linked yet.
+  At most eight days per run. Days with a started match that still has no result are
   fetched again (up to three days back).
 - Players are linked by name (also abbreviated names and accents).
 - The source gives the session start ("Afternoon Session (1230 GMT)"), not the
